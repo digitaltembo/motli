@@ -37,9 +37,9 @@ package main
 import (
 	"fmt"
 
-	"github.com/digitaltembo/motli/packages/corpus/processes"
-	"github.com/digitaltembo/motli/packages/corpus/sources"
-	"github.com/digitaltembo/motli/packages/corpus/utils"
+	"github.com/digitaltembo/motli/go/corpus/processes"
+	"github.com/digitaltembo/motli/go/corpus/sources"
+	"github.com/digitaltembo/motli/go/corpus/utils"
 )
 
 func main() {

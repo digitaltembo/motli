@@ -1,13 +1,20 @@
 {
   "name": "motli",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "scripts": {
+    "build": "tsc --build --verbose tsconfig.build.json",
     "test": "npm run test --workspaces"
   },
   "author": "nolanhhawkins@gmail.com",
   "license": "MIT",
   "description": "One word game to rule them all and in the darkness bind them",
   "workspaces": [
-    "packages/core"
-  ]
+    "ts/core",
+    "ts/cli"
+  ],
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "@types/node": "^24.1.0",
+    "tsx": "^4.20.3"
+  }
 }

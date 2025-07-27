@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/digitaltembo/motli/packages/corpus/sources"
-	"github.com/digitaltembo/motli/packages/corpus/utils"
+	"github.com/digitaltembo/motli/go/corpus/sources"
+	"github.com/digitaltembo/motli/go/corpus/utils"
 )
 
 // Chunk of info on the count of occurrences of a word in a context in a corpus

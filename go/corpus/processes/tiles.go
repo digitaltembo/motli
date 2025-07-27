@@ -6,8 +6,8 @@ import (
 	"math"
 	"os"
 
-	"github.com/digitaltembo/motli/packages/corpus/sources"
-	"github.com/digitaltembo/motli/packages/corpus/utils"
+	"github.com/digitaltembo/motli/go/corpus/sources"
+	"github.com/digitaltembo/motli/go/corpus/utils"
 )
 
 // Runs an ngram analysis on the language over the corpus created by example

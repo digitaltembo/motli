@@ -1,4 +1,4 @@
-module github.com/digitaltembo/motli/packages/corpus
+module github.com/digitaltembo/motli/go/corpus
 
 go 1.24.5
 

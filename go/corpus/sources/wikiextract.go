@@ -11,7 +11,7 @@ import (
 	"encoding/json"
 	"os"
 
-	"github.com/digitaltembo/motli/packages/corpus/utils"
+	"github.com/digitaltembo/motli/go/corpus/utils"
 )
 
 type WikiExtractLanguage string

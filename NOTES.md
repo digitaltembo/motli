@@ -17,7 +17,7 @@
 
 ## SURFACES
 
-- [ ] CLI (packages/cli)
+- [ ] CLI (ts/cli)
 - [ ] TUI
 - [ ] react native
 - [ ] embedded
