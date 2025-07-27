@@ -28,6 +28,8 @@ type AnalyzeArgs struct {
 	// the provided number of tiles - e.g. passing Tiles = 100 means it will compute
 	// a distribution of 100 tiles
 	Tiles int
+	// When deducing tile distribution, make the average score of a tile this value
+	AvgTileScore float64
 }
 
 // Parse command line arguments into the structured Args type
@@ -38,6 +40,8 @@ func ParseArgs() Args {
 	flag.StringVar(&a.Analyze.Language, "analyze", "", "Analyze specified language")
 	flag.IntVar(&a.Analyze.Ngrams, "ngrams", 1, "Analyze all ngrams in the dictionary for this language up to the provided length")
 	flag.IntVar(&a.Analyze.Tiles, "tiles", 0, "Analyze this language and create a set of tiles")
+	flag.Float64Var(&a.Analyze.AvgTileScore, "avg-score", 2, "Set the average tile score when creating a tile analysis")
+
 	flag.Parse()
 
 	if a.Download.Language == "" {

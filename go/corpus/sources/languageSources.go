@@ -2,11 +2,16 @@ package sources
 
 import "fmt"
 
+type LanguageBit struct {
+	Word  string
+	Count int64
+}
+
 // Source of words as used in language
 type LanguageSource interface {
 	Alphabet() string
 	// Returns a channel streaming individual words, whch may have punctuation etc.
-	Read() (chan *string, error)
+	Read() (chan *LanguageBit, error)
 }
 
 type LanguageSourceId string
@@ -23,6 +28,9 @@ const (
 	LanguageSourceId_En = "we-en"
 	// Language source from the wikiextract English dictionary examples
 	LanguageSourceId_EnAll = "we-en-all"
+
+	// Language sourced from pre-parsed google ngrams corpus as of 2012
+	LanguageSourceId_EnNorvig = "en-norvig"
 )
 
 func GetLanguageSource(srcId LanguageSourceId) (LanguageSource, error) {
@@ -67,6 +75,8 @@ func GetLanguageSource(srcId LanguageSourceId) (LanguageSource, error) {
 	case LanguageSourceId_EnAll:
 		return newWikiExtractLanguageSource(WikiExtractLanguage_En), nil
 
+	case LanguageSourceId_EnNorvig:
+		return newNorvigAnalysis()
 	default:
 		return nil, fmt.Errorf("unsupported language source")
 	}
@@ -81,19 +91,19 @@ func FilterLanguageSource(ls LanguageSource, ws WordSource) *filteredLanguageSou
 	return &filteredLanguageSource{ls: ls, ws: ws}
 }
 func (fls *filteredLanguageSource) Alphabet() string { return fls.ls.Alphabet() }
-func (fls *filteredLanguageSource) Read() (chan *string, error) {
+func (fls *filteredLanguageSource) Read() (chan *LanguageBit, error) {
 	inCh, err := fls.ls.Read()
 	if err != nil {
 		return nil, err
 	}
-	outCh := make(chan *string)
-	go func(inCh chan *string, outCh chan *string, ws WordSource) {
-		defer func(ch chan *string) {
+	outCh := make(chan *LanguageBit)
+	go func(inCh chan *LanguageBit, outCh chan *LanguageBit, ws WordSource) {
+		defer func(ch chan *LanguageBit) {
 			close(ch)
 		}(outCh)
 		for {
 			word := <-inCh
-			if word == nil || ws.GetWord(*word) != nil {
+			if word == nil || ws.GetWord(word.Word) != nil {
 				outCh <- word
 			}
 		}

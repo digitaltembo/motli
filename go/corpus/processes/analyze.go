@@ -16,13 +16,13 @@ import (
 // Chunk of info on the count of occurrences of a word in a context in a corpus
 type Counts struct {
 	// number of times it happens at least once in a word
-	Count int
+	Count int64
 	// number of times it happens more than once in a word
-	Multi int
+	Multi int64
 	// number of times it happens at the start of a word
-	Prefix int
+	Prefix int64
 	// number of times it happens at the end of a word
-	Suffix int
+	Suffix int64
 }
 
 // Count representation in a portion of a line of a CSV
@@ -32,10 +32,10 @@ func (c Counts) toString() string {
 
 // Parse count representation from a portion of a line of a CSV
 func (c *Counts) readAtOffset(records []string, offset int) {
-	c.Count, _ = strconv.Atoi(records[offset])
-	c.Multi, _ = strconv.Atoi(records[offset+1])
-	c.Prefix, _ = strconv.Atoi(records[offset+2])
-	c.Suffix, _ = strconv.Atoi(records[offset+3])
+	c.Count, _ = strconv.ParseInt(records[offset], 0, 64)
+	c.Multi, _ = strconv.ParseInt(records[offset+1], 0, 64)
+	c.Prefix, _ = strconv.ParseInt(records[offset+2], 0, 64)
+	c.Suffix, _ = strconv.ParseInt(records[offset+3], 0, 64)
 }
 
 // Analysis of the occurrences of a 'word'/ngram/letter in a corpus
@@ -131,10 +131,10 @@ func analyze(out *os.File, languageSource sources.LanguageSource, symbols []stri
 		} else {
 			analyzed++
 			if analyzed%100000 == 0 {
-				fmt.Fprintf(os.Stderr, "Analyzed %d words (latest: %s)\n", analyzed, *word)
+				fmt.Fprintf(os.Stderr, "Analyzed %d words (latest: %s)\n", analyzed, word.Word)
 			}
 			for _, symbol := range symbols {
-				updateCount(&symbolMap[symbol].CorpusCounts, symbol, *word)
+				updateCount(&symbolMap[symbol].CorpusCounts, symbol, word.Word, word.Count)
 			}
 		}
 	}
@@ -170,20 +170,20 @@ func ngrams(languageSource sources.LanguageSource, n int) ([]string, error) {
 	}
 	return ngrams, nil
 }
-func updateCount(counts *Counts, symbol string, inWord string) {
+func updateCount(counts *Counts, symbol string, inWord string, weight int64) {
 	inWord = strings.ToLower(inWord)
 	if strings.HasPrefix(inWord, symbol) {
-		counts.Prefix++
+		counts.Prefix += weight
 	}
 	if strings.HasSuffix(inWord, symbol) {
-		counts.Suffix++
+		counts.Suffix += weight
 	}
 	i := strings.Index(inWord, symbol)
 	li := strings.LastIndex(inWord, symbol)
 	if i >= 0 {
-		counts.Count++
+		counts.Count += weight
 		if i != li {
-			counts.Multi++
+			counts.Multi += weight
 		}
 	}
 }

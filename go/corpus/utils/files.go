@@ -27,6 +27,15 @@ func WikiExtractFile(language string) (string, error) {
 	return path.Join(data, fmt.Sprintf("%s.jsonl.gz", language)), nil
 }
 
+// Path to file output by Peter Norvig doing analysis on word frequency at Google Books
+func NorvigFile() (string, error) {
+	data, err := DataDir()
+	if err != nil {
+		return "", err
+	}
+	return path.Join(data, "norvig.txt"), nil
+}
+
 // Path to the csv file of analysis of ngrams of size ngram in the provided language
 func NgramFile(language string, ngram int) (string, error) {
 	data, err := DataDir()

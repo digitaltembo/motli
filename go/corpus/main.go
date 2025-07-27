@@ -24,13 +24,14 @@ The flags are:
 	--analyze [language]
 			Run analysis on the language, defaulting to an ngram analysis of size 1
 
-	--analyse [language] --ngrams [int]
+	--analyse [language] --ngrams <int>
 			Run ngram analysis of the provided size, storing thee results as a csv in the data directory
 
-	--analyse [language] --tiles [int]
+	--analyse [language] --tiles <int> [--avg-score float]
 			Run analysis of ngram size of 1 and create a set of tiles of the provided size whose
 			frequency corresponds to the frequency of the ngrams in that language's corpus, storing the
-			results as a JSON file in the data directory
+			results as a JSON file in the data directory. The score of the tiles will average to the
+			provided average, or 2 if not provided
 */
 package main
 

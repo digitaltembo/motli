@@ -22,8 +22,8 @@ func TileSet(language sources.LanguageSourceId, tileCount int) (map[string]int, 
 	}
 	fmt.Printf("Hey so found %d\n", len(analysis))
 	// search for a bucket size that gives the appropriate number of tiles
-	min := 1000000
-	max := 0
+	var min int64 = 1000000
+	var max int64 = 0
 	for _, a := range analysis {
 		fmt.Fprintf(os.Stderr, "%s - %d\n", a.Symbol, a.CorpusCounts.Count)
 		if a.CorpusCounts.Count > max {
@@ -68,7 +68,7 @@ func TileSet(language sources.LanguageSourceId, tileCount int) (map[string]int, 
 
 // Count the tiles created by making one tile for every bucketsize appearances of the tile string
 // throughout the entire corpus
-func tilesGivenBucketSize(analysis []*Analysis, bucketSize int) (map[string]int, int) {
+func tilesGivenBucketSize(analysis []*Analysis, bucketSize int64) (map[string]int, int) {
 	tileMap := map[string]int{}
 	count := 0
 	for _, tile := range analysis {

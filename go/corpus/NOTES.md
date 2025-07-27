@@ -58,7 +58,8 @@ There are probably a few different ways of thinking about this. Some qualities w
   - this might be synonymous with _P(l)_ should be defined in such a way to maximize the number of words an average person will think of given a random selection of letters
 - _P(l)_ should be proportional to fun?
   - If there aren't enough es, it will be hard to form words
-  * but also, it is fun challenge to form words around the qs, zs, and xs
+  - but also, it is fun challenge to form words around the qs, zs, and xs
+- Alfred Butts Scrabble Guy reduced frequency of 's' to discourage simply making plurals
 
 At the end of the day, it feels like a letter should occur
 
@@ -83,3 +84,9 @@ At the end of the day, it feels like a letter should occur
   - a hyphen could be funky
 - What about other languages
   - a problem for another day
+
+## Tile Scores
+
+...This seems more complicated of a problem then tile frequency, as practically I think tile frequency should just mirror the frequencies of letters in real life.
+
+Easiest might just be: Inversely proportional to the frequency?

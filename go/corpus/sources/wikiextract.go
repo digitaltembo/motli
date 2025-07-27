@@ -170,16 +170,16 @@ func (w *wikiExtractLanguageSource) Alphabet() string {
 	return wikiExtractAlphabets[w.language]
 }
 
-func (w *wikiExtractLanguageSource) Read() (chan *string, error) {
+func (w *wikiExtractLanguageSource) Read() (chan *LanguageBit, error) {
 
 	inCh, err := ParseWikiExtract(w.language)
 	if err != nil {
 		return nil, err
 	}
-	outCh := make(chan *string)
+	outCh := make(chan *LanguageBit)
 	analyzed := 0
-	go func(inCh chan *WeWord, outCh chan *string) {
-		defer func(outCh chan *string) {
+	go func(inCh chan *WeWord, outCh chan *LanguageBit) {
+		defer func(outCh chan *LanguageBit) {
 			close(outCh)
 		}(outCh)
 
@@ -197,8 +197,8 @@ func (w *wikiExtractLanguageSource) Read() (chan *string, error) {
 				}
 				for _, s := range entry.Senses {
 					for _, e := range s.Examples {
-						for _, w := range strings.Split(e.Text, " ") {
-							outCh <- &w
+						for w := range strings.SplitSeq(e.Text, " ") {
+							outCh <- &LanguageBit{w, 1}
 						}
 					}
 				}
