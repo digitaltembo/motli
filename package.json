@@ -3,7 +3,8 @@
   "version": "0.0.1",
   "scripts": {
     "build": "tsc --build --verbose tsconfig.build.json",
-    "test": "npm run test --workspaces"
+    "test": "npm run test --workspaces",
+    "cli": "npm run start --workspace ts/cli -s"
   },
   "author": "nolanhhawkins@gmail.com",
   "license": "MIT",
