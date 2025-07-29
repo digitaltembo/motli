@@ -30,6 +30,29 @@ type AnalyzeArgs struct {
 	Tiles int
 	// When deducing tile distribution, make the average score of a tile this value
 	AvgTileScore float64
+
+	TileAlgorithmArgs TileAlgorithmArgs
+}
+
+type TileAlgorithmArgs struct {
+	// Directly calculate tile count proportional to frequency of symbol in corpus,
+	// disregarding complications induced by needing to round the resultant values
+	CalculateTileCount bool
+	// Search for the tile count proportional to frequency of symbol in corpus using
+	// binary search, meaning it should get you an exact answer
+	SearchForTileCount bool
+	// Directly calculate the tile score inversely proportional to the frequency of the symbol
+	// in the corpus and disregarding rounding complications
+	CalculateTileScore bool
+	// Search for tile scores inversely proportional to frequency of symbol in corpus
+	// using binary search
+	SearchForTileScore bool
+	// Directly calculate the tile score inversely proportional to the count of the tile
+	// in the corpus and disregarding rounding complications
+	CalculateTileScoreByTileCount bool
+	// Search for tile scores inversely proportional to the count of the tile using
+	// binary search
+	SearchForTileScoreByTileCount bool
 }
 
 // Parse command line arguments into the structured Args type
@@ -41,6 +64,18 @@ func ParseArgs() Args {
 	flag.IntVar(&a.Analyze.Ngrams, "ngrams", 1, "Analyze all ngrams in the dictionary for this language up to the provided length")
 	flag.IntVar(&a.Analyze.Tiles, "tiles", 0, "Analyze this language and create a set of tiles")
 	flag.Float64Var(&a.Analyze.AvgTileScore, "avg-score", 2, "Set the average tile score when creating a tile analysis")
+	flag.BoolVar(&a.Analyze.TileAlgorithmArgs.CalculateTileCount, "calc-tile-count", false,
+		"Directly calculate tile count proportional to frequency of symbol in corpus, disregarding complications induced by needing to round the resultant values")
+	flag.BoolVar(&a.Analyze.TileAlgorithmArgs.SearchForTileCount, "search-tile-count", true,
+		"Search for the tile count proportional to frequency of symbol in corpus using binary search, meaning it should get you an exact answer")
+	flag.BoolVar(&a.Analyze.TileAlgorithmArgs.CalculateTileScore, "calc-tile-score", false,
+		"Directly calculate the tile score inversely proportional to the frequency of the symbol in the corpus and disregarding rounding complications")
+	flag.BoolVar(&a.Analyze.TileAlgorithmArgs.SearchForTileScore, "search-tile-score", true,
+		"Search for tile scores inversely proportional to frequency of symbol in corpus using binary search")
+	flag.BoolVar(&a.Analyze.TileAlgorithmArgs.CalculateTileScoreByTileCount, "calc-tile-score-by-count", false,
+		"Directly calculate the tile score inversely proportional to the count of tiles in the corpus and disregarding rounding complications")
+	flag.BoolVar(&a.Analyze.TileAlgorithmArgs.SearchForTileScoreByTileCount, "search-tile-score-by-count", false,
+		"Search for tile scores inversely proportional to count of tiles in corpus using binary search")
 
 	flag.Parse()
 

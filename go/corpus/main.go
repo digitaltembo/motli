@@ -60,7 +60,9 @@ func main() {
 		if args.Analyze.Tiles > 0 {
 			_, err := processes.TileSet(
 				sources.LanguageSourceId(args.Analyze.Language),
-				args.Analyze.Tiles)
+				args.Analyze.TileAlgorithmArgs,
+				args.Analyze.Tiles,
+				args.Analyze.AvgTileScore)
 
 			if err != nil {
 				fmt.Printf("Failed to get tiles %s: %s\n", args.Analyze.Language, err.Error())

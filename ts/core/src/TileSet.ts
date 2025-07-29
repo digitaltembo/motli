@@ -15,6 +15,9 @@ export type SearchOpts = {
   customConstraint?: (tiles: Tile[]) => boolean;
 };
 
+/** Data format exported by running a tile analysis with the motli/go/corpus tool */
+export type CorpusTileExport = Record<string, { count: number; score: number }>;
+
 export type LetterOpts = {
   score?: number;
   specials?: string[];
@@ -56,6 +59,14 @@ export class TileSet {
 
   static empty(length: number) {
     return new TileSet(Array.from({ length }).map(() => Tile.empty()));
+  }
+
+  static fromCorpusTileSet(tiles: CorpusTileExport) {
+    return new TileSet(
+      Object.entries(tiles).flatMap(([letter, { count, score }]) =>
+        Array.from({ length: count }).map(() => new Tile([letter], { score }))
+      )
+    );
   }
 
   get length() {

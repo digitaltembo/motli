@@ -82,7 +82,7 @@ func AnalyzeNgrams(languageId sources.LanguageSourceId, n int) ([]*Analysis, err
 		if err != nil {
 			return nil, err
 		}
-		return analyze(output, language, ngrams)
+		return analyzeSymbols(output, language, ngrams)
 	} else {
 		fmt.Fprintf(os.Stderr, "Already analyzed!\n")
 		f, err := os.Open(outputFile)
@@ -111,7 +111,7 @@ func AnalyzeNgrams(languageId sources.LanguageSourceId, n int) ([]*Analysis, err
 
 // Generate an analysis of the frequency of occurrences of words as substrings in the
 // wiktionary example sentences of the provided language, and save it as a csv
-func analyze(out *os.File, languageSource sources.LanguageSource, symbols []string) ([]*Analysis, error) {
+func analyzeSymbols(out *os.File, languageSource sources.LanguageSource, symbols []string) ([]*Analysis, error) {
 	symbolMap := map[string]*Analysis{}
 	for _, symbol := range symbols {
 		symbolMap[symbol] = &Analysis{Symbol: symbol}
