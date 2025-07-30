@@ -55,7 +55,13 @@ func main() {
 		}
 		return
 	}
-
+	if args.Corpus != nil {
+		err := processes.GetCorpus(sources.WordSourceId(args.Corpus.Language))
+		if err != nil {
+			fmt.Printf("Failed to get corpus for word source %s: %w", args.Corpus.Language, err)
+		}
+		return
+	}
 	if args.Analyze != nil {
 		if args.Analyze.Tiles > 0 {
 			_, err := processes.TileSet(

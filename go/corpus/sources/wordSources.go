@@ -6,23 +6,72 @@ import (
 )
 
 type WordSourceId string
+type WordCategory int
 
 const (
 	// Words sourced from wikiextract simple-english dictionary with default filters
 	WordSourceId_WeSimpleEn = "we-simple-en"
+	// Words sourced from wikiextract simple-english dictionary with default filters and types
+	WordSourceId_WeSimpleEnRestricted = "we-simple-en-restricted"
 	// All words from the wikiextract simple-english dictionary
 	WordSourceId_WeSimpleEnAll = "we-simple-en-all"
 
-	// Words source from wikiextract English dictionary with default filters
+	// Words sourced from wikiextract English dictionary with default filters
 	WordSourceId_WeEn = "we-en"
+	// Words sourced from wikiextract English dictionary with default filters and types
+	WordSourceId_WeEnRestricted = "we-en-restricted"
 	// All English words from the wikiextract English dictionary
 	WordSourceId_WeEnAll = "we-en-all"
+
+	// e.g. "ATM" - not used in full English for some reason
+	WordCategory_ABBREVIATION = 0
+	WordCategory_ADJECTIVE    = 1
+	WordCategory_ADVERB       = 2
+	WordCategory_ARTICLE      = 3
+	WordCategory_CONJUNCTION  = 4
+	// e.g. "dunno"
+	WordCategory_CONTRACTION = 5
+	// e.g. "many"
+	WordCategory_DETERMINER = 6
+	// e.g. "shoot"
+	WordCategory_INTERJECTION         = 7
+	WordCategory_NAME                 = 8
+	WordCategory_NOUN                 = 9
+	WordCategory_NUMBER               = 10
+	WordCategory_PARTICLE             = 11
+	WordCategory_PHRASE               = 12
+	WordCategory_PREPOSITIONAL_PHRASE = 13
+	WordCategory_PREPOSITION          = 14
+	WordCategory_PRONOUN              = 15
+	WordCategory_VERB                 = 16
+	WordCategory_Count                = 17
 )
+
+var strictCats map[WordCategory]bool = map[WordCategory]bool{
+	WordCategory_ABBREVIATION: false,
+	WordCategory_CONTRACTION:  false,
+	WordCategory_DETERMINER:   false,
+	WordCategory_INTERJECTION: false,
+	WordCategory_NAME:         false,
+
+	WordCategory_ADJECTIVE:            true,
+	WordCategory_ADVERB:               true,
+	WordCategory_ARTICLE:              true,
+	WordCategory_CONJUNCTION:          true,
+	WordCategory_NOUN:                 true,
+	WordCategory_NUMBER:               true,
+	WordCategory_PARTICLE:             true,
+	WordCategory_PHRASE:               true,
+	WordCategory_PREPOSITIONAL_PHRASE: true,
+	WordCategory_PREPOSITION:          true,
+	WordCategory_PRONOUN:              true,
+	WordCategory_VERB:                 true,
+}
 
 type Word struct {
 	Word       string `json:"w"`
 	Categories []int  `json:"cats,omitempty"`
-	Freq       int    `json:"freq"`
+	Freq       int    `json:"freq,omitempty"`
 }
 type WordSource interface {
 	GetCategory(catId int) string
@@ -32,8 +81,34 @@ type WordSource interface {
 
 func GetWordSource(srcId WordSourceId) (WordSource, error) {
 	switch srcId {
+	case WordSourceId_WeSimpleEn:
+		ws, err := newWikiExtractWordSource(WikiExtractLanguage_SimpleEn)
+		if err != nil {
+			return nil, err
+		}
+		return FilterWordSource(ws, ReasonableEnglishWord), nil
+	case WordSourceId_WeSimpleEnRestricted:
+		ws, err := newWikiExtractWordSource(WikiExtractLanguage_SimpleEn)
+		if err != nil {
+			return nil, err
+		}
+		return FilterWordSource(ws, RestrictedEnglishWord), nil
 	case WordSourceId_WeSimpleEnAll:
 		return newWikiExtractWordSource(WikiExtractLanguage_SimpleEn)
+
+	case WordSourceId_WeEn:
+		ws, err := newWikiExtractWordSource(WikiExtractLanguage_En)
+		if err != nil {
+			return nil, err
+		}
+		return FilterWordSource(ws, ReasonableEnglishWord), nil
+
+	case WordSourceId_WeEnRestricted:
+		ws, err := newWikiExtractWordSource(WikiExtractLanguage_En)
+		if err != nil {
+			return nil, err
+		}
+		return FilterWordSource(ws, RestrictedEnglishWord), nil
 	case WordSourceId_WeEnAll:
 		return newWikiExtractWordSource(WikiExtractLanguage_En)
 	default:
@@ -84,8 +159,44 @@ func ReasonableEnglishWord(w *Word) bool {
 	if reasonableEnglishRegex == nil {
 		reasonableEnglishRegex, _ = regexp.Compile("^[a-zA-Z][a-zA-Z]+$")
 	}
-	if reasonableEnglishRegex.Match([]byte(w.Word)) {
-		return true
+	if !reasonableEnglishRegex.Match([]byte(w.Word)) {
+		return false
 	}
-	return false
+	reasonableCats := false
+	for cat := range w.Categories {
+		if cat < WordCategory_Count {
+			reasonableCats = true
+			break
+		}
+	}
+	return reasonableCats
+}
+
+var lowerRegex *regexp.Regexp
+
+// a simple filter for reasonable words to play,
+// requiring at least 2 letters, no punctuation or spaces,
+// no capital letters, and at least one nonrestricted category
+// (e.g. no words whose only meaning is a name)
+func RestrictedEnglishWord(w *Word) bool {
+	reasonable := ReasonableEnglishWord(w)
+	if !reasonable {
+		return false
+	}
+
+	if lowerRegex == nil {
+		lowerRegex, _ = regexp.Compile("^[a-z][a-z]+$")
+	}
+	if !lowerRegex.Match([]byte(w.Word)) {
+		return false
+	}
+	reasonableCats := false
+	for cat := range w.Categories {
+		strict, ok := strictCats[WordCategory(cat)]
+		if ok && strict {
+			reasonableCats = true
+			break
+		}
+	}
+	return reasonableCats
 }

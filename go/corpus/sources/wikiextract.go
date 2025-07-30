@@ -21,6 +21,26 @@ const (
 	WikiExtractLanguage_SimpleEn = "we-simple-en"
 )
 
+var wikiextractCats = map[string]WordCategory{
+	"abbrev":      WordCategory_ABBREVIATION,
+	"adj":         WordCategory_ADJECTIVE,
+	"adv":         WordCategory_ADVERB,
+	"article":     WordCategory_ARTICLE,
+	"conj":        WordCategory_CONJUNCTION,
+	"contraction": WordCategory_CONTRACTION,
+	"det":         WordCategory_DETERMINER,
+	"intj":        WordCategory_INTERJECTION,
+	"name":        WordCategory_NAME,
+	"noun":        WordCategory_NOUN,
+	"num":         WordCategory_NUMBER,
+	"particle":    WordCategory_PARTICLE,
+	"phrase":      WordCategory_PHRASE,
+	"prep_phrase": WordCategory_PREPOSITIONAL_PHRASE,
+	"prep":        WordCategory_PREPOSITION,
+	"pron":        WordCategory_PRONOUN,
+	"verb":        WordCategory_VERB,
+}
+
 var wikiextractFiles = map[WikiExtractLanguage]string{
 	"we-en":        "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz",
 	"we-simple-en": "https://kaikki.org/dictionary/downloads/simple/simple-extract.jsonl.gz",
@@ -95,6 +115,10 @@ type wikiExtractWordSource struct {
 func newWikiExtractWordSource(language WikiExtractLanguage) (*wikiExtractWordSource, error) {
 	w := wikiExtractWordSource{words: map[string]*Word{}, categories: map[int]string{}}
 	invertedCats := map[string]int{}
+	for k, v := range wikiextractCats {
+		invertedCats[k] = int(v)
+		w.categories[int(v)] = k
+	}
 
 	entryCh, err := ParseWikiExtract(language)
 	if err != nil {

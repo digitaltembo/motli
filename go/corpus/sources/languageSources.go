@@ -34,6 +34,20 @@ const (
 )
 
 func GetLanguageSource(srcId LanguageSourceId) (LanguageSource, error) {
+	var ws WordSource = nil
+	var err error = nil
+	switch srcId {
+	case LanguageSourceId_SimpleEn:
+		ws, err = GetWordSource(WordSourceId_WeSimpleEn)
+	case LanguageSourceId_SimpleEnFromEnExamples:
+		ws, err = GetWordSource(WordSourceId_WeSimpleEn)
+	case LanguageSourceId_En:
+		ws, err = GetWordSource(WordSourceId_WeEn)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get wordsource for language source %s", srcId)
+	}
+
 	switch srcId {
 	// All from simple-english examples
 	case LanguageSourceId_SimpleEnAll:
@@ -42,34 +56,20 @@ func GetLanguageSource(srcId LanguageSourceId) (LanguageSource, error) {
 	// All simple-english words from simple-english examples which meet the
 	// ReasonableEnglishWord criteria
 	case LanguageSourceId_SimpleEn:
-		ws, err := newWikiExtractWordSource(WikiExtractLanguage_SimpleEn)
-		if err != nil {
-			return nil, err
-		}
-		filterWordSource := FilterWordSource(ws, ReasonableEnglishWord)
 		return FilterLanguageSource(
 			newWikiExtractLanguageSource(WikiExtractLanguage_SimpleEn),
-			filterWordSource), nil
+			ws), nil
 
 	// All simple-english words from the full english examples
 	case LanguageSourceId_SimpleEnFromEnExamples:
-		ws, err := newWikiExtractWordSource(WikiExtractLanguage_SimpleEn)
-		if err != nil {
-			return nil, err
-		}
 		return FilterLanguageSource(newWikiExtractLanguageSource(WikiExtractLanguage_En), ws), nil
 
 	// All English words from the English examples that meet the
 	// Reasonable English Word criteria
 	case LanguageSourceId_En:
-		ws, err := newWikiExtractWordSource(WikiExtractLanguage_En)
-		if err != nil {
-			return nil, err
-		}
-		filterWordSource := FilterWordSource(ws, ReasonableEnglishWord)
 		return FilterLanguageSource(
 			newWikiExtractLanguageSource(WikiExtractLanguage_En),
-			filterWordSource), nil
+			ws), nil
 
 	// All words from the English examples
 	case LanguageSourceId_EnAll:

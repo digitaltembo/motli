@@ -8,11 +8,19 @@ type Args struct {
 	Download *DownloadArgs
 	// Either parsed analyze command or nil, if we do not want to analyze
 	Analyze *AnalyzeArgs
+	// Either parsed corpus commend or nil, if we do not want to generate a corpus
+	Corpus *CorpusArgs
 }
 
 // Struct representing parsed command line args for the download command in the corpus tool
 type DownloadArgs struct {
 	// Language to analyze. Currently supported "simple-en" and "en"
+	Language string
+}
+
+// Struct representing parsed command line args for the corpus command in the corpus tool
+type CorpusArgs struct {
+	// word source to generate a corpus from
 	Language string
 }
 
@@ -57,9 +65,10 @@ type TileAlgorithmArgs struct {
 
 // Parse command line arguments into the structured Args type
 func ParseArgs() Args {
-	a := Args{Download: &DownloadArgs{}, Analyze: &AnalyzeArgs{}}
+	a := Args{Download: &DownloadArgs{}, Corpus: &CorpusArgs{}, Analyze: &AnalyzeArgs{}}
 
 	flag.StringVar(&a.Download.Language, "download", "", "Download specified language")
+	flag.StringVar(&a.Corpus.Language, "corpus", "", "Generate a corpus of the specified language")
 	flag.StringVar(&a.Analyze.Language, "analyze", "", "Analyze specified language")
 	flag.IntVar(&a.Analyze.Ngrams, "ngrams", 1, "Analyze all ngrams in the dictionary for this language up to the provided length")
 	flag.IntVar(&a.Analyze.Tiles, "tiles", 0, "Analyze this language and create a set of tiles")
@@ -81,6 +90,9 @@ func ParseArgs() Args {
 
 	if a.Download.Language == "" {
 		a.Download = nil
+	}
+	if a.Corpus.Language == "" {
+		a.Corpus = nil
 	}
 	if a.Analyze.Language == "" {
 		a.Analyze = nil
