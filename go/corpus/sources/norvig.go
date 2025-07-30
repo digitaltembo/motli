@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/digitaltembo/motli/go/corpus/utils"
 )
@@ -52,7 +53,7 @@ func newNorvigAnalysis() (NorvigFreqs, error) {
 		if len(matches) == 3 {
 			f, err := strconv.ParseInt(matches[2], 10, 64)
 			if err == nil {
-				freqs[matches[1]] = f
+				freqs[strings.ToLower(matches[1])] = f
 			} else {
 				return nil, fmt.Errorf("failed to read int '%s', found matches %w, err: %w", matches[2], matches, err)
 			}
@@ -85,4 +86,23 @@ func (n NorvigFreqs) Read() (chan *LanguageBit, error) {
 		}
 	}(n, outCh)
 	return outCh, nil
+}
+
+func (n NorvigFreqs) GetCategory(catId int) string { return "" }
+func (n NorvigFreqs) GetWord(s string) *Word {
+	f, ok := n[s]
+	if !ok {
+		return nil
+	}
+	return &Word{Word: s, Freq: int(f), Categories: []int{}}
+}
+func (n NorvigFreqs) GetWordList() []*Word {
+	fmt.Printf("Norvig has %d words", len(n))
+	ws := make([]*Word, len(n))
+	i := 0
+	for k, v := range n {
+		ws[i] = &Word{Word: k, Freq: int(v), Categories: []int{}}
+		i++
+	}
+	return ws
 }

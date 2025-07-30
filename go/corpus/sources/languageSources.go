@@ -33,6 +33,19 @@ const (
 	LanguageSourceId_EnNorvig = "en-norvig"
 )
 
+func ListLanguageSources() {
+	fmt.Printf("Available Language Sources:\n")
+	for _, w := range GetLangaugeSources() {
+		fmt.Printf(" - %s\n", w)
+	}
+}
+func GetLangaugeSources() []LanguageSourceId {
+	return []LanguageSourceId{
+		LanguageSourceId_SimpleEnAll, LanguageSourceId_SimpleEn,
+		LanguageSourceId_SimpleEnFromEnExamples, LanguageSourceId_En,
+		LanguageSourceId_EnAll, LanguageSourceId_EnNorvig}
+}
+
 func GetLanguageSource(srcId LanguageSourceId) (LanguageSource, error) {
 	var ws WordSource = nil
 	var err error = nil

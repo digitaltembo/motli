@@ -22,19 +22,19 @@ const (
 	WordSourceId_WeEnRestricted = "we-en-restricted"
 	// All English words from the wikiextract English dictionary
 	WordSourceId_WeEnAll = "we-en-all"
+	// Words sourced from the Norvig dataset with default filters
+	WordSourceId_EnNorvig = "en-norvig"
+	// All words sourced from the Norvig dataset
+	WordSourceId_EnNorvigAll = "en-norvig-all"
 
-	// e.g. "ATM" - not used in full English for some reason
-	WordCategory_ABBREVIATION = 0
-	WordCategory_ADJECTIVE    = 1
-	WordCategory_ADVERB       = 2
-	WordCategory_ARTICLE      = 3
-	WordCategory_CONJUNCTION  = 4
-	// e.g. "dunno"
-	WordCategory_CONTRACTION = 5
-	// e.g. "many"
-	WordCategory_DETERMINER = 6
-	// e.g. "shoot"
-	WordCategory_INTERJECTION         = 7
+	WordCategory_ABBREVIATION         = 0 // e.g. "ATM" - not used in full English dictionary for some reason
+	WordCategory_ADJECTIVE            = 1
+	WordCategory_ADVERB               = 2
+	WordCategory_ARTICLE              = 3
+	WordCategory_CONJUNCTION          = 4
+	WordCategory_CONTRACTION          = 5 // e.g. "dunno"
+	WordCategory_DETERMINER           = 6 // e.g. "many"
+	WordCategory_INTERJECTION         = 7 // e.g. "dang"
 	WordCategory_NAME                 = 8
 	WordCategory_NOUN                 = 9
 	WordCategory_NUMBER               = 10
@@ -79,6 +79,20 @@ type WordSource interface {
 	GetWordList() []*Word
 }
 
+func ListWordSources() {
+	fmt.Printf("Available Word Sources:\n")
+	for _, w := range GetWordSources() {
+		fmt.Printf(" - %s\n", w)
+	}
+}
+func GetWordSources() []WordSourceId {
+	return []WordSourceId{
+		WordSourceId_WeSimpleEn, WordSourceId_WeSimpleEnRestricted,
+		WordSourceId_WeSimpleEnAll, WordSourceId_WeEn,
+		WordSourceId_WeEnRestricted, WordSourceId_WeEnAll,
+		WordSourceId_EnNorvig, WordSourceId_EnNorvigAll}
+}
+
 func GetWordSource(srcId WordSourceId) (WordSource, error) {
 	switch srcId {
 	case WordSourceId_WeSimpleEn:
@@ -111,6 +125,14 @@ func GetWordSource(srcId WordSourceId) (WordSource, error) {
 		return FilterWordSource(ws, RestrictedEnglishWord), nil
 	case WordSourceId_WeEnAll:
 		return newWikiExtractWordSource(WikiExtractLanguage_En)
+	case WordSourceId_EnNorvig:
+		ws, err := newNorvigAnalysis()
+		if err != nil {
+			return nil, err
+		}
+		return FilterWordSource(ws, ReasonableEnglishWord), nil
+	case WordSourceId_EnNorvigAll:
+		return newNorvigAnalysis()
 	default:
 		return nil, fmt.Errorf("unsupported word source")
 	}
@@ -162,14 +184,7 @@ func ReasonableEnglishWord(w *Word) bool {
 	if !reasonableEnglishRegex.Match([]byte(w.Word)) {
 		return false
 	}
-	reasonableCats := false
-	for cat := range w.Categories {
-		if cat < WordCategory_Count {
-			reasonableCats = true
-			break
-		}
-	}
-	return reasonableCats
+	return true
 }
 
 var lowerRegex *regexp.Regexp

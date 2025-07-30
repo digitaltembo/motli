@@ -57,13 +57,13 @@ func TileFile(language string, tileCount int) (string, error) {
 }
 
 // Path to the json file of the suggested tile distribution in the provided language
-func CorpusFile(language string) (string, error) {
+func DictionaryFile(language string) (string, error) {
 	data, err := DataDir()
 	if err != nil {
 		return "", err
 	}
 
-	return path.Join(data, fmt.Sprintf("%s-corpus.json", language)), nil
+	return path.Join(data, fmt.Sprintf("%s-dict.json", language)), nil
 }
 
 // helper to determine whether file exists

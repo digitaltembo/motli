@@ -4,12 +4,13 @@ import "flag"
 
 // Struct representing parsed command line args for the corpus tool
 type Args struct {
+	ListArgs ListArgs
 	// Either parsed download command or nil, if we do not want to download
 	Download *DownloadArgs
 	// Either parsed analyze command or nil, if we do not want to analyze
 	Analyze *AnalyzeArgs
 	// Either parsed corpus commend or nil, if we do not want to generate a corpus
-	Corpus *CorpusArgs
+	Dictionary *DictionaryArgs
 }
 
 // Struct representing parsed command line args for the download command in the corpus tool
@@ -19,9 +20,18 @@ type DownloadArgs struct {
 }
 
 // Struct representing parsed command line args for the corpus command in the corpus tool
-type CorpusArgs struct {
+type DictionaryArgs struct {
 	// word source to generate a corpus from
 	Language string
+}
+
+type ListArgs struct {
+	// List available sources of natural language for construction of statistics around symbol
+	// appearances in those languages. These are used in the --analysis command
+	ListLanguageSources bool
+	// List available sources of words. These are implicitly used by several sources of natural language,
+	// and explicitly used in the --dictionary command for generating dictionaries
+	ListWordSources bool
 }
 
 // Struct representing parsed command line args for the analyze command in the corpus tool
@@ -65,10 +75,12 @@ type TileAlgorithmArgs struct {
 
 // Parse command line arguments into the structured Args type
 func ParseArgs() Args {
-	a := Args{Download: &DownloadArgs{}, Corpus: &CorpusArgs{}, Analyze: &AnalyzeArgs{}}
+	a := Args{Download: &DownloadArgs{}, Dictionary: &DictionaryArgs{}, Analyze: &AnalyzeArgs{}}
 
 	flag.StringVar(&a.Download.Language, "download", "", "Download specified language")
-	flag.StringVar(&a.Corpus.Language, "corpus", "", "Generate a corpus of the specified language")
+	flag.StringVar(&a.Dictionary.Language, "dictionary", "", "Generate a dictionary of the specified language")
+	flag.BoolVar(&a.ListArgs.ListLanguageSources, "list-languages", false, "List available sources of natural language for construction of statistics around symbol appearances in those languages. These are used in the analysis command")
+	flag.BoolVar(&a.ListArgs.ListWordSources, "list-word-sources", false, " List available sources of words. These are implicitly used by several sources of natural language, and explicitly used in the --dictionary command for generating dictionaries")
 	flag.StringVar(&a.Analyze.Language, "analyze", "", "Analyze specified language")
 	flag.IntVar(&a.Analyze.Ngrams, "ngrams", 1, "Analyze all ngrams in the dictionary for this language up to the provided length")
 	flag.IntVar(&a.Analyze.Tiles, "tiles", 0, "Analyze this language and create a set of tiles")
@@ -91,8 +103,8 @@ func ParseArgs() Args {
 	if a.Download.Language == "" {
 		a.Download = nil
 	}
-	if a.Corpus.Language == "" {
-		a.Corpus = nil
+	if a.Dictionary.Language == "" {
+		a.Dictionary = nil
 	}
 	if a.Analyze.Language == "" {
 		a.Analyze = nil

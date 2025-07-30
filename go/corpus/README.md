@@ -19,28 +19,46 @@ Available commands:
 
 Usage:
 
-	corpus [--download [language]] [--analyze [language [--ngrams [int]] [--tiles [int]]
+	corpus
+			[--list-languages]
+			[--list-word-sources]
+			[--download <language>]
+			[--dictionary <language>]
+			[--analyze <language> [--ngrams <int>]]
+			[--tiles <int> [--avg-score <float>]]
 
 The flags are:
 
 	--help
 			Print the help text
 
-	--download [language]
+	--list-languages
+			List languages that can be used for analysis/with the --analysis command
+
+	--list-word-sources
+			List distinct sources of words that can be used with the --dictionary command. Some
+			of these are also used in the construction of language sources
+
+	--download <language>
 			Download the wikiextract file for the given language, storing the gzipped jsonl files
-			in the data directory
+			in the data directory. Currently supporting we-en and we-simple-en
 
-	--analyze [language]
-			Run analysis on the language, defaulting to an ngram analysis of size 1
+	--dictionary <language>
+			Create a dictionary file for the provided word source. Available word sources are listed with
+			--lst-word-source command
 
-	--analyse [language] --ngrams [int]
+	--analyse <language>
+			Run analysis on the language, defaulting to an ngram analysis of size 1. Available languages
+			are listed with the --list-langauges command
+
+	--analyse <language> --ngrams <int>
 			Run ngram analysis of the provided size, storing thee results as a csv in the data directory
 
-	--analyse [language] --tiles [int]
+	--analyse <language> --tiles <int> [--avg-score <float>]
 			Run analysis of ngram size of 1 and create a set of tiles of the provided size whose
 			frequency corresponds to the frequency of the ngrams in that language's corpus, storing the
-			results as a JSON file in the data directory
-*/
+			results as a JSON file in the data directory. The score of the tiles will average to the
+			provided average, or 2 if not provided
 ```
 
 See [NOTES.md](./NOTES.md) for miscellaneous not-fully-categorized thoughts around what went into this, what should go into this, etc
