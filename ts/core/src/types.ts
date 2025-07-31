@@ -82,14 +82,16 @@ export type RuleEvent =
   | "character"
   /** Thrown by game when a string of characters is selected */
   | "string";
-export type Rule<Id extends string = string> = {
+
+export type Rule<EventType extends string, Id extends string> = {
   id: Id;
+  handledEvents: Readonly<Set<EventType>>;
   label: Label;
 
   handle?: (
-    event: RuleEvent,
+    event: EventType,
     state: State,
-    content?: string | Tile[]
+    ...payload: string[]
   ) => State | false;
 };
 
@@ -102,7 +104,7 @@ export type Invalidity = {
 /** State of the Word Game is stored */
 export type State = {
   tileSets: TileSet[];
-  rules: Rule[];
+  rules: Rule<any, string>[];
   dictionaries: Dictionary[];
   /** Time in epoch ms at which the state was last modified */
   lastModifiedTime: number;

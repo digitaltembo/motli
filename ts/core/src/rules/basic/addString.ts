@@ -1,5 +1,6 @@
+import { enterRule } from "../events";
 import { SearchOpts, TileSet, Tile } from "../../TileSet";
-import { Rule, RuleEvent, State } from "../../types";
+import { Rule, State } from "../../types";
 import { addUncommittedState } from "../utils";
 
 type Opts = {
@@ -12,17 +13,14 @@ export function addString<Id extends string>(
   getSource: (s: State) => TileSet,
   str: string,
   opts?: Partial<Opts>
-): Rule<`addString.${Id}`> {
-  return {
+): Rule<"enter", `addString.${Id}`> {
+  return enterRule({
     id: `addString.${id}`,
     label: {
       key: "rules.addString",
       opts: { id },
     },
-    handle: (event: RuleEvent, s: State, content?: string | Tile[]) => {
-      if (event !== "string") {
-        return false;
-      }
+    handle: (s: State, content?: string | Tile[]) => {
       if (content == null || Array.isArray(content)) {
         throw new Error("Invalid string event thrown with content " + content);
       }
@@ -51,5 +49,5 @@ export function addString<Id extends string>(
         ],
       });
     },
-  };
+  });
 }

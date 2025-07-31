@@ -1,3 +1,4 @@
+import { submissionRule } from "../events";
 import { Rule, State, RuleEvent } from "../../types";
 import { getLetterboxById } from "../utils";
 
@@ -8,15 +9,11 @@ import { getLetterboxById } from "../utils";
  */
 export function discard(
   getDiscardMap: (state: State) => Record<string, string>
-): Rule<"discard"> {
-  return {
+): Rule<"submit", "discard"> {
+  return submissionRule({
     id: "discard",
     label: "rules.discard",
-
-    handle: (event: RuleEvent, s: State) => {
-      if (event != "submit") {
-        return false;
-      }
+    handle: (s: State) => {
       // Clone the current state of the boxes
       const tileSets = s.tileSets.map((b) => b.clone());
 
@@ -44,5 +41,5 @@ export function discard(
         },
       };
     },
-  };
+  });
 }

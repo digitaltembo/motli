@@ -1,3 +1,4 @@
+import { submissionRule } from "../events";
 import { TileSet, Tile } from "../../TileSet";
 import { Label, Rule, RuleEvent, State } from "../../types";
 import { addUncommittedState } from "../utils";
@@ -8,15 +9,11 @@ export function bonusPredicate<Id extends string>(
   amount: number,
   getPlayAreas: (state: State) => TileSet[],
   predicate: (tiles: Tile[]) => boolean
-): Rule<`bonus.${Id}`> {
-  return {
+): Rule<"submit", `bonus.${Id}`> {
+  return submissionRule({
     id: `bonus.${id}`,
     label,
-
-    handle: (event: RuleEvent, state: State) => {
-      if (event != "submit") {
-        return false;
-      }
+    handle: (state: State) => {
       for (const area of getPlayAreas(state)) {
         if (predicate(area.tiles)) {
           state = addUncommittedState(state, {
@@ -26,5 +23,5 @@ export function bonusPredicate<Id extends string>(
       }
       return state;
     },
-  };
+  });
 }

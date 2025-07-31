@@ -1,3 +1,4 @@
+import { submissionRule } from "../events";
 import { Rule, State, RuleEvent } from "../../types";
 import { getLetterboxById } from "../utils";
 
@@ -8,15 +9,11 @@ import { getLetterboxById } from "../utils";
  */
 export function reset(
   getResetMap: (state: State) => Record<string, string>
-): Rule<"reset"> {
-  return {
+): Rule<"submit", "reset"> {
+  return submissionRule({
     id: "reset",
     label: "rules.reset",
-
-    handle: (event: RuleEvent, s: State) => {
-      if (event != "submit") {
-        return false;
-      }
+    handle: (s: State) => {
       // Clone the current state of the boxes
       const tileSets = s.tileSets.map((b) => b.clone());
 
@@ -60,5 +57,5 @@ export function reset(
         },
       };
     },
-  };
+  });
 }
