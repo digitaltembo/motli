@@ -1,39 +1,38 @@
 import test, { suite, TestContext } from "node:test";
 import { SearchOpts, Tile, TileSet } from "./TileSet";
 
-function testSearch(
-  description: string,
-  word: string,
-  tiles: (Tile | string)[],
-  expectedSolutionIdxs: number[][],
-  opts?: SearchOpts
-) {
-  const tileSet = new TileSet(
-    tiles.map((t) => (typeof t === "string" ? new Tile(t.split("/")) : t))
-  );
-  const actual = tileSet.search(word, opts).map((solnTiles) =>
-    solnTiles.map(({ id, values }) => ({
-      id,
-      values,
-      idx: tileSet.tiles.findIndex(({ id: toFindId }) => toFindId === id),
-    }))
-  );
-  const expected = expectedSolutionIdxs.map((idxs) =>
-    idxs.map((idx) => ({
-      id: tileSet.tiles[idx].id,
-      values: tileSet.tiles[idx].values,
-      idx,
-    }))
-  );
-  test(`Can search ${description}`, (t: TestContext) => {
-    // console.log(actual); // easier to see the letters expected
-    console.log(actual.map((soln) => soln.map(({ idx }) => idx))); // easier to see the expected solution
-    t.assert.strictEqual(actual.length, expected.length);
-    t.assert.deepStrictEqual(actual, expected);
-  });
-}
-
 suite("TileSet Search", () => {
+  function testSearch(
+    description: string,
+    word: string,
+    tiles: (Tile | string)[],
+    expectedSolutionIdxs: number[][],
+    opts?: SearchOpts
+  ) {
+    const tileSet = new TileSet(
+      tiles.map((t) => (typeof t === "string" ? new Tile(t.split("/")) : t))
+    );
+    const actual = tileSet.search(word, opts).map((solnTiles) =>
+      solnTiles.map(({ id, values }) => ({
+        id,
+        values,
+        idx: tileSet.tiles.findIndex(({ id: toFindId }) => toFindId === id),
+      }))
+    );
+    const expected = expectedSolutionIdxs.map((idxs) =>
+      idxs.map((idx) => ({
+        id: tileSet.tiles[idx].id,
+        values: tileSet.tiles[idx].values,
+        idx,
+      }))
+    );
+    test(`Can search ${description}`, (t: TestContext) => {
+      // console.log(actual); // easier to see the letters expected
+      // console.log(actual.map((soln) => soln.map(({ idx }) => idx))); // easier to see the expected solution
+      t.assert.strictEqual(actual.length, expected.length);
+      t.assert.deepStrictEqual(actual, expected);
+    });
+  }
   testSearch("empty", "", [], []);
 
   testSearch(

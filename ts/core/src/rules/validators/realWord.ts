@@ -8,7 +8,7 @@ function validateState(
 ): Invalidity | undefined {
   const invalidPlayAreas = playAreas.flatMap((playArea) => {
     const word = playArea.toString();
-    const valid = currentState.corpora.some((c) => c.contains(word));
+    const valid = currentState.dictionaries.some((d) => d.contains(word));
     return valid ? [] : [playArea.id];
   });
   if (invalidPlayAreas.length) {

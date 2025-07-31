@@ -37,10 +37,9 @@ export type UsageAnalysis = {
   wordFreqs: Freq[];
 };
 
-export type Corpus = {
+export type Dictionary = {
   contains: (s: string) => boolean;
-  subCorpus: (predicate: (w: Word) => boolean) => Corpus;
-  analyzeUsages: (tiles: Tile[]) => Record<string, UsageAnalysis>;
+  subDictionary: (predicate: (w: Word) => boolean) => Dictionary;
   categoryLabel: (cat: WordCategory) => Label | null;
 };
 
@@ -104,7 +103,7 @@ export type Invalidity = {
 export type State = {
   tileSets: TileSet[];
   rules: Rule[];
-  corpora: Corpus[];
+  dictionaries: Dictionary[];
   /** Time in epoch ms at which the state was last modified */
   lastModifiedTime: number;
   score: Score;
