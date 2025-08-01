@@ -23,7 +23,6 @@ export class Repl extends TypedEventTarget<ReplEventPayloadMap> {
     } else {
       this.handleCommand("enter", args);
     }
-
     this.dispatchTypedEvent("waiting", null);
   };
 

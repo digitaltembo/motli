@@ -1,4 +1,4 @@
-import { boggle } from "@motli/core";
+import { boggle, scrabble } from "@motli/core";
 import { parseArgs } from "./parseArgs";
 import { repl } from "./repl";
 import { loadDictionaryFromFile, loadTilesFromFile } from "./loader";
@@ -12,8 +12,17 @@ async function main() {
         repl(
           boggle(
             await loadDictionaryFromFile(args.dictionary),
+            await loadTilesFromFile(args.tiles)
+          )
+        );
+        break;
+      case "scrabble":
+        repl(
+          scrabble(
+            await loadDictionaryFromFile(args.dictionary),
             await loadTilesFromFile(args.tiles),
-          ),
+            true
+          )
         );
         break;
 

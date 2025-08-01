@@ -20,7 +20,7 @@ export type CorpusTileExport = Record<string, { count: number; score: number }>;
 
 export type LetterOpts = {
   score?: number;
-  specials?: string[];
+  colors?: number[];
   empty?: boolean;
 };
 
@@ -29,35 +29,49 @@ export class Tile {
   /** should have at least one value, and linguistically probably most of the time it is a single letter */
   values: string[];
   score: number;
-  specials: string[];
+  colors: number[];
   empty: boolean;
   constructor(values: string[], opts?: LetterOpts) {
     this.id = uuid();
     this.values = values;
     this.score = opts?.score ?? 0;
-    this.specials = opts?.specials ?? [];
+    this.colors = opts?.colors ?? [];
     this.empty = opts?.empty ?? false;
   }
   static empty() {
     return new Tile([], { empty: true });
   }
 
+  toString = () => this.values.join("/");
   clone = () => new Tile(this.values, { ...this });
 }
-
 type SetStyle = "bag" | "board" | "playArea";
+export type TileSetDisplay = {
+  style?: SetStyle;
+  score?: boolean;
+  color?: boolean;
+  boxed?: boolean;
+  underline?: boolean;
+};
+
 /** Collection of tiles */
 export class TileSet {
   id: string;
   tiles: Tile[];
-  style?: SetStyle;
+  display?: TileSetDisplay;
+  dimensions: number[];
 
   private solvedSearches: Record<string, Tile[][]> = {};
 
-  constructor(tiles: Tile[] = [], style: SetStyle | undefined = undefined) {
+  constructor(
+    tiles: Tile[] = [],
+    dimensions: number[] = [],
+    display: TileSetDisplay | undefined = undefined
+  ) {
     this.id = uuid();
     this.tiles = tiles;
-    this.style = style;
+    this.dimensions = dimensions;
+    this.display = display;
   }
 
   static empty(length: number) {
@@ -182,7 +196,7 @@ export class TileSet {
 
   /** Hey does there need to be a canonical letter, instead of joining all letters */
   toString = (): string => {
-    return this.tiles.flatMap(({ values }) => values).join("");
+    return this.tiles.map(({ values }) => values.join("/")).join(" ");
   };
 
   selectRandom = (size: number, replaceWith?: Tile): TileSet => {

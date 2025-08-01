@@ -1,11 +1,3 @@
-type ReplEventPayloadMap = {
-  output: string;
-  waiting: null;
-};
-
-type ReplEventType = keyof ReplEventPayloadMap;
-type ReplEventPayload<ET extends ReplEventType> = ReplEventPayloadMap[ET];
-
 type EventMap = Record<string, unknown>;
 
 class TypedEvent<
@@ -25,17 +17,17 @@ export class TypedEventTarget<EM extends EventMap> extends EventTarget {
   }
   dispatchTypedEvent = <ET extends keyof EM & string>(
     eventType: ET,
-    payload: EM[ET]
+    payload: EM[ET],
   ) => {
     this.dispatchEvent(new TypedEvent<EM, ET>(eventType, payload));
   };
 
   addTypedListener = <ET extends keyof EM & string>(
     eventType: ET,
-    listener: (payload: EM[ET]) => void
+    listener: (payload: EM[ET]) => void,
   ) => {
     this.addEventListener(eventType, (e) =>
-      listener((e as TypedEvent<EM, ET>).payload)
+      listener((e as TypedEvent<EM, ET>).payload),
     );
   };
 

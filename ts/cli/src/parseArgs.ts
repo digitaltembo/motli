@@ -4,7 +4,7 @@ export async function parseArgs() {
   return yargs(process.argv.slice(2))
     .env("MOTLI")
     .options({
-      game: { choices: ["boggle", "test"], alias: "g" },
+      game: { choices: ["boggle", "scrabble", "test"], alias: "g" },
       dictionary: {
         type: "string",
         alias: "d",

@@ -5,8 +5,9 @@ type SingleEventRule<
   Id extends string,
   RuleType extends Rule<EventType, Id> = Rule<EventType, Id>,
 > = Omit<RuleType, "handledEvents" | "handle"> & {
-  handle?: (state: State, content?: string) => State | false;
+  handle?: (state: State, ...content: string[]) => State | false;
 };
+
 type EventlessRule<
   EventType extends string,
   Id extends string,
@@ -19,22 +20,22 @@ function registerEvent<EventType extends string>(handledEvent: EventType) {
     Id extends string,
     RuleType extends Rule<EventType, Id> = Rule<EventType, Id>,
   >(
-    r: SingleEventRule<EventType, Id, RuleType>,
+    r: SingleEventRule<EventType, Id, RuleType>
   ): RuleType => {
     const handle = r.handle;
     return {
       ...r,
       handledEvents,
       handle: handle
-        ? (_: EventType, state: State, content?: string) =>
-            handle(state, content)
+        ? (_: EventType, state: State, ...content: string[]) =>
+            handle(state, ...content)
         : undefined,
     } as RuleType;
   };
 }
 
 function _registerEvents<EventType extends string>(
-  handledEvents: Set<EventType>,
+  handledEvents: Set<EventType>
 ) {
   return <Id extends string>(r: EventlessRule<EventType, Id>) => ({
     ...r,
