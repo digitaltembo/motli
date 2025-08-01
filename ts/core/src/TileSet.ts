@@ -116,7 +116,7 @@ export class TileSet {
     if (this.tiles.length == 0) {
       return null;
     }
-    const index = Math.random() * this.tiles.length;
+    const index = Math.floor(Math.random() * this.tiles.length);
     return this.popSpecific(this.tiles[index], replaceWith);
   };
 

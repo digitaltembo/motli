@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "scripts": {
     "start": "node --import tsx src/index.ts",
-    "test": "echo \"Error: no test specified\""
+    "test": "tsc --noEmit && node --import tsx --test **/*.test.ts"
   },
   "author": "",
   "license": "MIT",

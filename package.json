@@ -14,8 +14,14 @@
     "ts/cli"
   ],
   "devDependencies": {
-    "typescript": "^5.8.3",
+    "@eslint/js": "^9.32.0",
     "@types/node": "^24.1.0",
-    "tsx": "^4.20.3"
+    "eslint": "^9.32.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^16.3.0",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.38.0"
   }
 }

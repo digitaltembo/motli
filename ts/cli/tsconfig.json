@@ -2,10 +2,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist",
-    "paths": {
-      "@motli/*": ["./ts/*"]
-    }
+    "outDir": "dist"
   },
   "references": [
     {
