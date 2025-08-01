@@ -88,11 +88,7 @@ export type Rule<EventType extends string, Id extends string> = {
   handledEvents: Readonly<Set<EventType>>;
   label: Label;
 
-  handle: (
-    event: EventType,
-    state: State,
-    ...payload: string[]
-  ) => State | false;
+  handle: (event: EventType, state: State, ...payload: string[]) => State;
 };
 
 export type Invalidity = {

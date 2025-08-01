@@ -45,16 +45,19 @@ export class Tile {
   clone = () => new Tile(this.values, { ...this });
 }
 
+type SetStyle = "bag" | "board" | "playArea";
 /** Collection of tiles */
 export class TileSet {
   id: string;
   tiles: Tile[];
+  style?: SetStyle;
 
   private solvedSearches: Record<string, Tile[][]> = {};
 
-  constructor(tiles: Tile[] = []) {
+  constructor(tiles: Tile[] = [], style: SetStyle | undefined = undefined) {
     this.id = uuid();
     this.tiles = tiles;
+    this.style = style;
   }
 
   static empty(length: number) {
@@ -64,8 +67,8 @@ export class TileSet {
   static fromCorpusTileSet(tiles: CorpusTileExport) {
     return new TileSet(
       Object.entries(tiles).flatMap(([letter, { count, score }]) =>
-        Array.from({ length: count }).map(() => new Tile([letter], { score })),
-      ),
+        Array.from({ length: count }).map(() => new Tile([letter], { score }))
+      )
     );
   }
 
@@ -103,7 +106,7 @@ export class TileSet {
     }
     this.swapIn(
       toBox.swapIn(this.tiles[fromLetterIdx], toLetterIdx),
-      fromLetterIdx,
+      fromLetterIdx
     );
   };
 
@@ -166,7 +169,7 @@ export class TileSet {
   /** Creates a new TileSet of the same size as this one, filled with empty tiles */
   emptyClone = (): TileSet =>
     new TileSet(
-      Array.from({ length: this.tiles.length }).map(() => Tile.empty()),
+      Array.from({ length: this.tiles.length }).map(() => Tile.empty())
     );
 
   /** Removes all tiles from this TileSet, adding them to the provided TileSet */
@@ -248,7 +251,7 @@ export class TileSet {
           currentPrefix.length < acc[0].length
             ? [currentPrefix, currentSolutions]
             : acc,
-        [{ length: Number.POSITIVE_INFINITY } as string, []],
+        [{ length: Number.POSITIVE_INFINITY } as string, []]
       );
       if (prefix) {
         this.solvedSearches[prefix] = soFar;
