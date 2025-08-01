@@ -1,4 +1,4 @@
-import { Tile, TileSet } from "./TileSet";
+import { TileSet } from "./TileSet";
 
 /** Label used for translation */
 export type Label =
@@ -104,6 +104,7 @@ export type Invalidity = {
 /** State of the Word Game is stored */
 export type State = {
   tileSets: TileSet[];
+  // eslint-disable-next-line  @typescript-eslint/no-explicit-any
   rules: Rule<any, string>[];
   dictionaries: Dictionary[];
   /** Time in epoch ms at which the state was last modified */

@@ -12,7 +12,7 @@ export function addString<Id extends string>(
   getDestination: (s: State) => TileSet,
   getSource: (s: State) => TileSet,
   str: string,
-  opts?: Partial<Opts>
+  opts?: Partial<Opts>,
 ): Rule<"enter", `addString.${Id}`> {
   return enterRule({
     id: `addString.${id}`,
@@ -36,13 +36,13 @@ export function addString<Id extends string>(
         throw new Error("Not enough room");
       }
       tilesToMove.map(({ id }, idx) =>
-        source.swapWith(destination, id, destination.tiles[idx].id)
+        source.swapWith(destination, id, destination.tiles[idx].id),
       );
 
       return addUncommittedState(s, {
         tileSets: [
           ...s.tileSets.filter(
-            ({ id }) => id !== source.id && id !== destination.id
+            ({ id }) => id !== source.id && id !== destination.id,
           ),
           source,
           destination,

@@ -7,24 +7,24 @@ suite("TileSet Search", () => {
     word: string,
     tiles: (Tile | string)[],
     expectedSolutionIdxs: number[][],
-    opts?: SearchOpts
+    opts?: SearchOpts,
   ) {
     const tileSet = new TileSet(
-      tiles.map((t) => (typeof t === "string" ? new Tile(t.split("/")) : t))
+      tiles.map((t) => (typeof t === "string" ? new Tile(t.split("/")) : t)),
     );
     const actual = tileSet.search(word, opts).map((solnTiles) =>
       solnTiles.map(({ id, values }) => ({
         id,
         values,
         idx: tileSet.tiles.findIndex(({ id: toFindId }) => toFindId === id),
-      }))
+      })),
     );
     const expected = expectedSolutionIdxs.map((idxs) =>
       idxs.map((idx) => ({
         id: tileSet.tiles[idx].id,
         values: tileSet.tiles[idx].values,
         idx,
-      }))
+      })),
     );
     test(`Can search ${description}`, (t: TestContext) => {
       // console.log(actual); // easier to see the letters expected
@@ -39,7 +39,7 @@ suite("TileSet Search", () => {
     "empty with empty tiles",
     "",
     ["a", Tile.empty(), Tile.empty()],
-    []
+    [],
   );
 
   testSearch("empty with tiles", "", ["a", "b"], []);
@@ -53,7 +53,7 @@ suite("TileSet Search", () => {
     "full word with empty tiles",
     "word",
     ["w", "o", "r", "d", Tile.empty(), Tile.empty()],
-    [[0, 1, 2, 3]]
+    [[0, 1, 2, 3]],
   );
 
   testSearch("repeats", "aaa", ["a"], [[0, 0, 0]]);
@@ -64,7 +64,7 @@ suite("TileSet Search", () => {
     [
       [0, 1],
       [0, 2, 0],
-    ]
+    ],
   );
   testSearch("unique", "aba", ["a", "ba", "b"], [[0, 1]], {
     requireUnique: true,
@@ -78,7 +78,7 @@ suite("TileSet Search", () => {
       [1, 0],
       [0, 1],
       [1, 1],
-    ]
+    ],
   );
   testSearch(
     "multiple values on a tile",
@@ -89,7 +89,7 @@ suite("TileSet Search", () => {
       [1, 0],
       [0, 1],
       [1, 1],
-    ]
+    ],
   );
   // testSearch(
   //   "really long word",

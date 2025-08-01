@@ -1,5 +1,5 @@
 import { submissionRule } from "../events";
-import { Rule, State, RuleEvent } from "../../types";
+import { Rule, State } from "../../types";
 import { getLetterboxById } from "../utils";
 
 /**
@@ -8,7 +8,7 @@ import { getLetterboxById } from "../utils";
  * @returns
  */
 export function discard(
-  getDiscardMap: (state: State) => Record<string, string>
+  getDiscardMap: (state: State) => Record<string, string>,
 ): Rule<"submit", "discard"> {
   return submissionRule({
     id: "discard",
@@ -21,7 +21,7 @@ export function discard(
         ([playAreaId, discardId]) => [
           getLetterboxById(s, playAreaId),
           getLetterboxById(s, discardId),
-        ]
+        ],
       );
 
       for (const [playArea, discard] of discardMap) {

@@ -7,16 +7,22 @@ async function main() {
 
   if (args.game) {
     switch (args.game) {
+      // hey maybe lets start to play
       case "boggle":
         repl(
           boggle(
             await loadDictionaryFromFile(args.dictionary),
-            await loadTilesFromFile(args.tiles)
-          )
+            await loadTilesFromFile(args.tiles),
+          ),
         );
-      case "test":
+        break;
+
+      // just used for testing whatever I feel like at the time
+      case "test": {
         const d = await loadDictionaryFromFile(args.dictionary);
         const t = await loadTilesFromFile(args.tiles);
+        console.log({ d, t });
+      }
     }
   }
 }

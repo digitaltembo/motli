@@ -111,7 +111,7 @@ export class BasicDictionary implements Dictionary {
     return new BasicDictionary(this.words.filter(predicate)) as Dictionary;
   };
 
-  categoryLabel = (cat: WordCategory): Label | null => {
+  categoryLabel = (_: WordCategory): Label | null => {
     return null;
   };
 }

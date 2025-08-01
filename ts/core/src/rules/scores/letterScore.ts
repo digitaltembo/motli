@@ -1,6 +1,6 @@
 import { scoreByLetterRule } from "../events";
 import { Tile } from "../../TileSet";
-import { Rule, State, RuleEvent } from "../../types";
+import { Rule, State } from "../../types";
 import { addUncommittedState } from "../utils";
 
 /** Basic rule that adds base points equal to the score of a given letter */

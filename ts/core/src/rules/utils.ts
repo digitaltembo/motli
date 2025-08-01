@@ -3,7 +3,7 @@ import { Invalidity, State } from "../types";
 
 export function addUncommittedState(
   currentState: State,
-  newPartial: Partial<State>
+  newPartial: Partial<State>,
 ): State {
   const newState = currentState.uncommitted
     ? {
@@ -21,7 +21,7 @@ export function addUncommittedState(
 
 export function getLetterboxById(
   state: State,
-  letterboxId: string
+  letterboxId: string,
 ): TileSet | undefined {
   return state.tileSets.find(({ id }) => letterboxId === id);
 }

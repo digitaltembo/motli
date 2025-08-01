@@ -1,12 +1,12 @@
 import test, { suite, TestContext } from "node:test";
-import { ConciseDictionary, DictionaryFile } from "./Dictionary";
+import { ConciseDictionary } from "./Dictionary";
 import { Dictionary } from "./types";
 
 function testSearch(
   desctiption: string,
   dictionary: Dictionary,
   word: string,
-  isContained: boolean
+  isContained: boolean,
 ) {
   test(`Can${
     isContained ? "" : "not"
@@ -25,7 +25,7 @@ const categorizedDictionary = new ConciseDictionary({
   words: ["a", 1, 2, "bee", 2, "sea", 2],
 });
 const filteredDictionary = categorizedDictionary.subDictionary(
-  (w) => w.categories?.includes(1) ?? false
+  (w) => w.categories?.includes(1) ?? false,
 );
 
 suite("Simple ConciseDictionary search", () => {

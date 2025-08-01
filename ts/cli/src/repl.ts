@@ -11,7 +11,8 @@ export function repl(state: State) {
       case "exit":
         console.log("byebye!");
         process.exit(0);
-      default:
+        break;
+      default: {
         let handled = false;
         for (const rule of state.rules) {
           if (rule.handledEvents.has(command)) {
@@ -27,6 +28,7 @@ export function repl(state: State) {
         if (!handled) {
           console.log(`Command not parsed: ${command}`);
         }
+      }
     }
   }
 

@@ -1,5 +1,5 @@
 import { scoreByLetterRule } from "../events";
-import { Rule, RuleEvent, Score, State } from "../../types";
+import { Rule, State } from "../../types";
 import { addUncommittedState } from "../utils";
 
 /** Basic rule that adds 1 point for every letter used */

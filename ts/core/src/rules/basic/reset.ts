@@ -1,5 +1,5 @@
 import { submissionRule } from "../events";
-import { Rule, State, RuleEvent } from "../../types";
+import { Rule, State } from "../../types";
 import { getLetterboxById } from "../utils";
 
 /**
@@ -8,7 +8,7 @@ import { getLetterboxById } from "../utils";
  * @returns
  */
 export function reset(
-  getResetMap: (state: State) => Record<string, string>
+  getResetMap: (state: State) => Record<string, string>,
 ): Rule<"submit", "reset"> {
   return submissionRule({
     id: "reset",
@@ -21,7 +21,7 @@ export function reset(
         ([playAreaId, discardId]) => [
           getLetterboxById(s, playAreaId),
           getLetterboxById(s, discardId),
-        ]
+        ],
       );
 
       for (const [from, to] of resetMap) {

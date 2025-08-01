@@ -3,23 +3,23 @@ import { Rule, State } from "../types";
 type SingleEventRule<
   EventType extends string,
   Id extends string,
-  RuleType extends Rule<EventType, Id> = Rule<EventType, Id>
+  RuleType extends Rule<EventType, Id> = Rule<EventType, Id>,
 > = Omit<RuleType, "handledEvents" | "handle"> & {
   handle?: (state: State, content?: string) => State | false;
 };
 type EventlessRule<
   EventType extends string,
   Id extends string,
-  RuleType extends Rule<EventType, Id> = Rule<EventType, Id>
+  RuleType extends Rule<EventType, Id> = Rule<EventType, Id>,
 > = Omit<RuleType, "handledEvents">;
 
 function registerEvent<EventType extends string>(handledEvent: EventType) {
   const handledEvents = new Set([handledEvent]);
   return <
     Id extends string,
-    RuleType extends Rule<EventType, Id> = Rule<EventType, Id>
+    RuleType extends Rule<EventType, Id> = Rule<EventType, Id>,
   >(
-    r: SingleEventRule<EventType, Id, RuleType>
+    r: SingleEventRule<EventType, Id, RuleType>,
   ): RuleType => {
     const handle = r.handle;
     return {
@@ -32,8 +32,9 @@ function registerEvent<EventType extends string>(handledEvent: EventType) {
     } as RuleType;
   };
 }
-function registerEvents<EventType extends string>(
-  handledEvents: Set<EventType>
+
+function _registerEvents<EventType extends string>(
+  handledEvents: Set<EventType>,
 ) {
   return <Id extends string>(r: EventlessRule<EventType, Id>) => ({
     ...r,

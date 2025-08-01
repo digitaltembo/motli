@@ -4,7 +4,8 @@
   "scripts": {
     "build": "tsc --build --verbose tsconfig.build.json",
     "test": "npm run test --workspaces",
-    "cli": "npm run start --workspace ts/cli -s"
+    "lint": "eslint --fix && prettier --write .",
+    "cli": "npm run start --workspace ts/cli"
   },
   "author": "nolanhhawkins@gmail.com",
   "license": "MIT",

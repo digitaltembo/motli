@@ -64,8 +64,8 @@ export class TileSet {
   static fromCorpusTileSet(tiles: CorpusTileExport) {
     return new TileSet(
       Object.entries(tiles).flatMap(([letter, { count, score }]) =>
-        Array.from({ length: count }).map(() => new Tile([letter], { score }))
-      )
+        Array.from({ length: count }).map(() => new Tile([letter], { score })),
+      ),
     );
   }
 
@@ -103,7 +103,7 @@ export class TileSet {
     }
     this.swapIn(
       toBox.swapIn(this.tiles[fromLetterIdx], toLetterIdx),
-      fromLetterIdx
+      fromLetterIdx,
     );
   };
 
@@ -166,12 +166,13 @@ export class TileSet {
   /** Creates a new TileSet of the same size as this one, filled with empty tiles */
   emptyClone = (): TileSet =>
     new TileSet(
-      Array.from({ length: this.tiles.length }).map(() => Tile.empty())
+      Array.from({ length: this.tiles.length }).map(() => Tile.empty()),
     );
 
   /** Removes all tiles from this TileSet, adding them to the provided TileSet */
   emptyInto = (output: TileSet, onlyEmptySlots?: boolean) => {
     if (onlyEmptySlots) {
+      /** TODO */
     }
     this.tiles.forEach((_, i) => output.add(this.swapIn(Tile.empty(), i)));
   };
@@ -198,7 +199,7 @@ export class TileSet {
     const solutions: Record<string, Tile[][]> = { "": [] };
 
     let iterations = 0;
-    let sectionsToSearch = [
+    const sectionsToSearch = [
       ...new Set([
         ...this.tiles.flatMap(({ values }) => values),
         ...Object.keys(this.solvedSearches),
@@ -210,7 +211,7 @@ export class TileSet {
         return true;
       }
       if (opts?.requireUnique) {
-        let idSet = new Set<string>([]);
+        const idSet = new Set<string>([]);
         for (const { id } of solution) {
           if (idSet.has(id)) {
             return false;
@@ -247,7 +248,7 @@ export class TileSet {
           currentPrefix.length < acc[0].length
             ? [currentPrefix, currentSolutions]
             : acc,
-        [{ length: Number.POSITIVE_INFINITY } as string, []]
+        [{ length: Number.POSITIVE_INFINITY } as string, []],
       );
       if (prefix) {
         this.solvedSearches[prefix] = soFar;
