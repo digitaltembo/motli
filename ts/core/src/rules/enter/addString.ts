@@ -1,11 +1,12 @@
 import { enterRule } from "../events";
 import { SearchOpts, TileSet } from "../../TileSet";
 import { Rule, State } from "../../types";
-import { addUncommittedState } from "../utils";
+import { addUncommittedState, addValidationErrors } from "../utils";
 
 type Opts = {
   searchOpts: SearchOpts;
   duplicate: boolean;
+  replaceEmpties: boolean;
 };
 
 export function addString<Id extends string>(
@@ -31,14 +32,22 @@ export function addString<Id extends string>(
 
       const tilesToMove = source.search(content, opts?.searchOpts)[0];
       if (tilesToMove.length == 0) {
-        throw new Error("Invalid move");
+        return addValidationErrors(s, {
+          label: "invalid.invalidString",
+          invalidSectionIds: [source.id],
+        });
       }
 
-      if (tilesToMove.length > source.tiles.length) {
-        throw new Error("Not enough room");
+      if (tilesToMove.length > source.tiles.length && !opts?.duplicate) {
+        return addValidationErrors(s, {
+          label: "invalid.tooManyTiles",
+          invalidSectionIds: [source.id],
+        });
       }
       if (opts?.duplicate) {
-        tilesToMove.map((t) => destination.add(t.clone()));
+        tilesToMove.map((t) =>
+          destination.add(t.clone(), opts?.replaceEmpties)
+        );
       } else {
         tilesToMove.map(({ id }, idx) =>
           source.swapWith(destination, id, destination.tiles[idx].id)

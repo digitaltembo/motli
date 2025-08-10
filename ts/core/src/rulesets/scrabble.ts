@@ -1,8 +1,8 @@
 import { Dictionary, Score, State } from "../types";
 import { realWord } from "../rules/validators/realWord";
 import { Tile, TileSet } from "../TileSet";
-import { addString } from "../rules/basic/addString";
-import { LETTER_SCORE } from "../rules/scores/letterScore";
+import { addString } from "../rules/enter/addString";
+import { LETTER_SCORE } from "../rules/submit/scores/letterScore";
 
 const basicBoard = [
   [4, 0, 0, 0, 1, 0, 0, 4],

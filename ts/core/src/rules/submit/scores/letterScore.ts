@@ -1,7 +1,7 @@
-import { scoreByLetterRule } from "../events";
-import { Tile } from "../../TileSet";
-import { Rule, State } from "../../types";
-import { addUncommittedState } from "../utils";
+import { scoreByLetterRule } from "../../events";
+import { Tile } from "../../../TileSet";
+import { Rule, State } from "../../../types";
+import { addUncommittedState } from "../../utils";
 
 /** Basic rule that adds base points equal to the score of a given letter */
 export const LETTER_SCORE: Rule<"scoreByLetter", "letterScore"> =

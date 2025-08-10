@@ -1,10 +1,9 @@
-export { reset } from "./basic/reset";
-export { discard } from "./basic/discard";
+export { reset } from "./submit/reset";
 
-export { applyLetterScores } from "./scores/applyLetterScores";
-export { LETTER_COUNT_SCORE } from "./scores/letterCountScore";
-export { LETTER_SCORE } from "./scores/letterScore";
-export { SUBMISSION_SCORE } from "./scores/submissionScore";
+export { applyLetterScores } from "./submit/scores/applyLetterScores";
+export { LETTER_COUNT_SCORE } from "./submit/scores/letterCountScore";
+export { LETTER_SCORE } from "./submit/scores/letterScore";
+export { SUBMISSION_SCORE } from "./submit/scores/submissionScore";
 
 export { bonusPredicate } from "./modifiers/bonusPredicate";
 

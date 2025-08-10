@@ -89,9 +89,16 @@ export class TileSet {
   get length() {
     return this.tiles.length;
   }
-  add = (l: Tile) => {
-    this.tiles.push(l);
-    return l;
+  add = (t: Tile, replaceEmpties?: boolean) => {
+    if (replaceEmpties) {
+      const idx = this.tiles.findIndex(({ values }) => values.length === 0);
+      if (idx >= 0) {
+        this.tiles[idx] = t;
+        return t;
+      }
+    }
+    this.tiles.push(t);
+    return t;
   };
 
   /**

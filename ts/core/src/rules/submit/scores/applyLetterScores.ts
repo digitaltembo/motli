@@ -1,10 +1,10 @@
-import { SCORE_BY_LETTER, submissionRule } from "../events";
-import { TileSet } from "../../TileSet";
-import { Rule, State } from "../../types";
+import { SCORE_BY_LETTER, submissionRule } from "../../events";
+import { TileSet } from "../../../TileSet";
+import { Rule, State } from "../../../types";
 
 /** Returns a RULE that submits the play areas, scoring them, and moves them to the provided discard pile */
 export function applyLetterScores(
-  getPlayAreas: (s: State) => TileSet[],
+  getPlayAreas: (s: State) => TileSet[]
 ): Rule<"submit", "applyLetterScores"> {
   return submissionRule({
     id: "applyLetterScores",
@@ -17,7 +17,7 @@ export function applyLetterScores(
             const newScore = handle?.(
               SCORE_BY_LETTER,
               s,
-              ...area.tiles.slice(0, i).map(({ id }) => id),
+              ...area.tiles.slice(0, i).map(({ id }) => id)
             );
             if (newScore) {
               s = newScore;

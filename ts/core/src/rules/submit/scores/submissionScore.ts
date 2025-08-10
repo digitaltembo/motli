@@ -1,6 +1,6 @@
-import { submissionRule } from "../events";
-import { Rule, State } from "../../types";
-import { addUncommittedState } from "../utils";
+import { submissionRule } from "../../events";
+import { Rule, State } from "../../../types";
+import { addUncommittedState } from "../../utils";
 
 /** Score 1 point for each submission */
 export const SUBMISSION_SCORE: Rule<"submit", "submissionScore"> =

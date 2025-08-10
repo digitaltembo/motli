@@ -1,3 +1,4 @@
+import { evaluateEvent, handledEvent } from "./rules/utils";
 import { TypedEventTarget } from "./TypedEventTarget";
 import { State } from "./types";
 
@@ -28,14 +29,10 @@ export class Repl extends TypedEventTarget<ReplEventPayloadMap> {
 
   handleCommand = (cmd: string, args: string[]) => {
     this.dispatchTypedEvent("command", [cmd, args]);
-    let handled = false;
-    for (const rule of this.state.rules) {
-      if (rule.handledEvents.has(cmd)) {
-        handled = true;
-        this.state = rule.handle(cmd, this.state, ...args);
-      }
-    }
-    if (!handled) {
+
+    if (handledEvent(this.state, cmd)) {
+      this.state = evaluateEvent(this.state, cmd, ...args);
+    } else {
       this.dispatchTypedEvent("unhandledCommand", [cmd, args]);
     }
   };

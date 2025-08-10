@@ -25,13 +25,33 @@ export function getLetterboxById(
 ): TileSet | undefined {
   return state.tileSets.find(({ id }) => letterboxId === id);
 }
+export function clearValidationErrors(state: State) {
+  return { ...state, invalidities: [] };
+}
 
 export function addValidationErrors(
   state: State,
   ...invalidities: Invalidity[]
 ) {
-  return {
-    ...state,
-    invalidities: [...state.invalidities, ...invalidities],
-  };
+  const currentInvalidities = potentialState(state).invalidities;
+  return { ...state, invalidities: [...currentInvalidities, ...invalidities] };
+}
+
+export function potentialState(state: State) {
+  if (state.uncommitted) {
+    return state.uncommitted[state.uncommitted.length - 1];
+  }
+  return state;
+}
+
+export function handledEvent(state: State, event: string) {
+  return state.rules.some((r) => r.handledEvents.has(event));
+}
+export function evaluateEvent(state: State, cmd: string, ...args: string[]) {
+  for (const rule of state.rules) {
+    if (rule.handledEvents.has(cmd)) {
+      state = rule.handle(cmd, state, ...args);
+    }
+  }
+  return state;
 }

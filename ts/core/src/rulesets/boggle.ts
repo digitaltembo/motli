@@ -1,10 +1,12 @@
 import { Dictionary, Score, State } from "../types";
 import { noRepeats } from "../rules/validators/noRepeats";
 import { realWord } from "../rules/validators/realWord";
-import { reset } from "../rules/basic/reset";
-import { SUBMISSION_SCORE } from "../rules/scores/submissionScore";
+import { reset } from "../rules/submit/reset";
+import { SUBMISSION_SCORE } from "../rules/submit/scores/submissionScore";
 import { TileSet } from "../TileSet";
-import { addString } from "../rules/basic/addString";
+import { addString } from "../rules/enter/addString";
+import { VALIDATE_ON_ENTER } from "../rules/enter/validateOnEnter";
+import { SUBMIT_IF_VALIDATED } from "../rules/validators/submitIfValidated";
 
 export function boggle(dictionary: Dictionary, tiles: TileSet): State {
   const playArea = TileSet.empty(16);
@@ -22,16 +24,29 @@ export function boggle(dictionary: Dictionary, tiles: TileSet): State {
     invalidities: [],
     score: new Score(),
     rules: [
-      realWord(() => [playArea]),
-      noRepeats(() => [playArea]),
-      SUBMISSION_SCORE,
-      reset(() => ({ [playArea.id]: board.id })),
+      // on enter
       addString(
         "toPlayArea",
-        () => playArea,
-        () => board,
-        { duplicate: true }
+        (s) =>
+          s.tileSets.find(
+            ({ display }) => display?.style === "board"
+          ) as TileSet,
+        (s) =>
+          s.tileSets.find(
+            ({ display }) => display?.style === "playArea"
+          ) as TileSet,
+        { duplicate: true, replaceEmpties: true }
       ),
+      VALIDATE_ON_ENTER,
+
+      // on validate
+      realWord(() => [playArea]),
+      noRepeats(() => [playArea]),
+      SUBMIT_IF_VALIDATED,
+
+      // on submit
+      SUBMISSION_SCORE,
+      reset(() => ({ [playArea.id]: board.id })),
     ],
   };
   return initialState;

@@ -1,6 +1,6 @@
-import { scoreByLetterRule } from "../events";
-import { Rule, State } from "../../types";
-import { addUncommittedState } from "../utils";
+import { scoreByLetterRule } from "../../events";
+import { Rule, State } from "../../../types";
+import { addUncommittedState } from "../../utils";
 
 /** Basic rule that adds 1 point for every letter used */
 export const LETTER_COUNT_SCORE: Rule<"scoreByLetter", "letterCountScore"> =
