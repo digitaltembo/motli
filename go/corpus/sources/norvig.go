@@ -46,7 +46,6 @@ func newNorvigAnalysis() (NorvigFreqs, error) {
 
 	scanner := bufio.NewScanner(file)
 	r := regexp.MustCompile(`([A-Z]+)\s+([0-9]+)`)
-	// optionally, resize scanner's capacity for lines over 64K, see next example
 	for scanner.Scan() {
 		t := scanner.Text()
 		matches := r.FindStringSubmatch(t)
@@ -97,7 +96,6 @@ func (n NorvigFreqs) GetWord(s string) *Word {
 	return &Word{Word: s, Freq: int(f), Categories: []int{}}
 }
 func (n NorvigFreqs) GetWordList() []*Word {
-	fmt.Printf("Norvig has %d words", len(n))
 	ws := make([]*Word, len(n))
 	i := 0
 	for k, v := range n {

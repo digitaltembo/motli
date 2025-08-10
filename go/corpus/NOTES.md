@@ -41,6 +41,9 @@ Practically probably end up with rules like scrabble
     4. Then OTCWL2014 (Official Tournament and Club Word List) was created on top of OWL2, not sure where OSPD went. Then there was a OTCWL2016
     5. The the naming scheme changed again to NWL with NWL2018, NWL2020, and NWL2023
     6. Also TWL was in their somewhere, seems like previous?
+- [Letterpress](https://github.com/lorenbrichter/Words/tree/master) is a wordgame developed by Loren Brichter, which uses a word list that he hand tuned from a collection of other lists and released into creative commons
+- [YAWL](https://www.gtoal.com/wordgames/yawl/README) is Yet Another Word List, compiled by Mendel Leo Cooper (a.k.a. thegrendel), last updated 2008, released in the public domain. I believe it is a superset of ENABLE. Hosted here: https://www.gtoal.com/wordgames/yawl/word.list and here: https://github.com/elasticdog/yawl/blob/master/yawl-0.3.2.03/word.list
+- [ENABLE](https://everything2.com/title/ENABLE+word+list) is the Enhanced North American Benchmark LEexicon, compiled by Alan Beale (with some help from Mendel Cooper), seems like it was compiled as an alternative to the official scrabble dictionary. The only copy I can find of it is here: https://github.com/MagicOctopusUrn/wordListsByLength/blob/master/unsorted.txt.
 
 ## Tile Frequency
 

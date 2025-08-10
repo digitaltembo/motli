@@ -27,6 +27,13 @@ const (
 	// All words sourced from the Norvig dataset
 	WordSourceId_EnNorvigAll = "en-norvig-all"
 
+	WordSourceId_EnLetterpress = "en-letterpress"
+	WordSourceId_EnYawl        = "en-yawl"
+	WordSourceId_EnEnable      = "en-enable"
+	WordSourceId_DeLetterpress = "de-letterpress"
+	WordSourceId_EsLetterpress = "es-letterpress"
+	WordSourceId_FrLetterpress = "fr-letterpress"
+
 	WordCategory_ABBREVIATION         = 0 // e.g. "ATM" - not used in full English dictionary for some reason
 	WordCategory_ADJECTIVE            = 1
 	WordCategory_ADVERB               = 2
@@ -90,7 +97,10 @@ func GetWordSources() []WordSourceId {
 		WordSourceId_WeSimpleEn, WordSourceId_WeSimpleEnRestricted,
 		WordSourceId_WeSimpleEnAll, WordSourceId_WeEn,
 		WordSourceId_WeEnRestricted, WordSourceId_WeEnAll,
-		WordSourceId_EnNorvig, WordSourceId_EnNorvigAll}
+		WordSourceId_EnNorvig, WordSourceId_EnNorvigAll,
+		WordSourceId_EnLetterpress, WordSourceId_EnYawl,
+		WordSourceId_EnEnable, WordSourceId_DeLetterpress,
+		WordSourceId_EsLetterpress, WordSourceId_FrLetterpress}
 }
 
 func GetWordSource(srcId WordSourceId) (WordSource, error) {
@@ -133,8 +143,13 @@ func GetWordSource(srcId WordSourceId) (WordSource, error) {
 		return FilterWordSource(ws, ReasonableEnglishWord), nil
 	case WordSourceId_EnNorvigAll:
 		return newNorvigAnalysis()
+
 	default:
-		return nil, fmt.Errorf("unsupported word source")
+		ws, err := newSimpleList(srcId)
+		if err != nil {
+			return nil, fmt.Errorf("unsupported word source")
+		}
+		return ws, nil
 	}
 }
 

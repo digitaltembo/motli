@@ -82,7 +82,7 @@ func main() {
 	if args.Dictionary != nil {
 		err := processes.GetDictionary(sources.WordSourceId(args.Dictionary.Language))
 		if err != nil {
-			fmt.Printf("Failed to get dictionary for word source %s: %w", args.Dictionary.Language, err)
+			fmt.Printf("Failed to get dictionary for word source %s: %s\n", args.Dictionary.Language, err.Error())
 		}
 		return
 	}

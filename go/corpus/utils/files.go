@@ -56,6 +56,14 @@ func TileFile(language string, tileCount int) (string, error) {
 	return path.Join(data, fmt.Sprintf("%s-%dtiles.json", language, tileCount)), nil
 }
 
+func SimpleListFile(language string) (string, error) {
+	data, err := DataDir()
+	if err != nil {
+		return "", err
+	}
+	return path.Join(data, fmt.Sprintf("simple-%s.txt", language)), nil
+}
+
 // Path to the json file of the suggested tile distribution in the provided language
 func DictionaryFile(language string) (string, error) {
 	data, err := DataDir()
