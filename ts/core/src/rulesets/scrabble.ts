@@ -56,7 +56,7 @@ function octalSymmetry(corner: number[][]) {
       }
     }
   }
-  const s = new TileSet(tiles);
+  const s = new TileSet("board", tiles);
   s.dimensions = [d];
   s.display = { style: "playArea" };
   return s;
@@ -64,30 +64,24 @@ function octalSymmetry(corner: number[][]) {
 export function scrabble(
   dictionary: Dictionary,
   tiles: TileSet,
-  originalBoard?: boolean
+  originalBoard?: boolean,
 ): State {
   const playArea = octalSymmetry(originalBoard ? basicBoard : wwfBoard);
-  playArea.display = { style: "playArea" };
 
-  const board = tiles.selectRandom(7);
-  board.dimensions = [7];
-  board.display = { style: "board", score: true, boxed: true };
+  const hand = tiles.selectRandom("hand", 7);
+  hand.dimensions = [7];
+  hand.display = { style: "hand", score: true, boxed: true };
 
   const initialState: State = {
-    tileSets: [board, playArea],
+    tileSets: [hand, playArea],
     dictionaries: [dictionary],
     lastModifiedTime: Date.now(),
     invalidities: [],
     score: new Score(),
     rules: [
-      realWord(() => [playArea]),
+      realWord([playArea.name]),
       LETTER_SCORE,
-      addString(
-        "toPlayArea",
-        () => playArea,
-        () => board,
-        {}
-      ),
+      addString("toPlayArea", hand.name, playArea.name, {}),
     ],
   };
   return initialState;

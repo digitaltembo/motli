@@ -1,7 +1,6 @@
 import { submissionRule } from "../events";
 import { TileSet, Tile } from "../../TileSet";
 import { Label, Rule, State } from "../../types";
-import { addUncommittedState } from "../utils";
 
 export function bonusPredicate<Id extends string>(
   id: Id,
@@ -16,9 +15,7 @@ export function bonusPredicate<Id extends string>(
     handle: (state: State) => {
       for (const area of getPlayAreas(state)) {
         if (predicate(area.tiles)) {
-          state = addUncommittedState(state, {
-            score: state.score.addToBase(amount),
-          });
+          state.score = state.score.addToBase(amount);
         }
       }
       return state;

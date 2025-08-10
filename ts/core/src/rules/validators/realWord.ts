@@ -1,7 +1,7 @@
 import { validationRule } from "../events";
 import { TileSet } from "../../TileSet";
 import { Invalidity, Rule, State } from "../../types";
-import { addValidationErrors } from "../utils";
+import { addValidationErrors, getTileSets, TileSetIdentifier } from "../utils";
 
 function validateState(
   currentState: State,
@@ -22,17 +22,15 @@ function validateState(
 }
 
 export function realWord(
-  getPlayAreas: (state: State) => TileSet[],
+  playAreaIds: TileSetIdentifier[],
 ): Rule<"validate", "realWord"> {
   return validationRule({
     id: "realWord",
     label: "rules.realWord",
 
     handle: (currentState: State) => {
-      const invalidWord = validateState(
-        currentState,
-        getPlayAreas(currentState),
-      );
+      const playAreas = getTileSets(currentState, playAreaIds);
+      const invalidWord = validateState(currentState, playAreas);
       if (invalidWord) {
         return addValidationErrors(currentState, invalidWord);
       }

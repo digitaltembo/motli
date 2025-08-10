@@ -10,6 +10,7 @@ suite("TileSet Search", () => {
     opts?: SearchOpts,
   ) {
     const tileSet = new TileSet(
+      "t",
       tiles.map((t) => (typeof t === "string" ? new Tile(t.split("/")) : t)),
     );
     const actual = tileSet.search(word, opts).map((solnTiles) =>

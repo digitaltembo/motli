@@ -10,7 +10,10 @@ export async function loadDictionaryFromFile(
   return new ConciseDictionary(JSON.parse(contents));
 }
 
-export async function loadTilesFromFile(filePath: string): Promise<TileSet> {
+export async function loadTilesFromFile(
+  name: string,
+  filePath: string,
+): Promise<TileSet> {
   const contents = await readFile(filePath, { encoding: "utf8" });
-  return TileSet.fromCorpusTileSet(JSON.parse(contents));
+  return TileSet.fromCorpusTileSet(name, JSON.parse(contents));
 }

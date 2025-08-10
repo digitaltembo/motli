@@ -1,6 +1,6 @@
 import { State } from "../../types";
 import { enterRule } from "../events";
-import { evaluateEvent, potentialState } from "../utils";
+import { evaluateEvent } from "../utils";
 
 export const VALIDATE_ON_ENTER = enterRule({
   id: "validateOnEnter",

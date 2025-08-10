@@ -45,7 +45,7 @@ export class Tile {
   toString = () => this.values.join("/");
   clone = () => new Tile(this.values, { ...this });
 }
-type SetStyle = "bag" | "board" | "playArea";
+type SetStyle = "bag" | "hand" | "playArea";
 export type TileSetDisplay = {
   style?: SetStyle;
   score?: boolean;
@@ -56,30 +56,41 @@ export type TileSetDisplay = {
 
 /** Collection of tiles */
 export class TileSet {
+  /** Unique identifier of this static representation of a tileset */
   id: string;
+  /** Identifier of this tileset that stays consistent across multiple tranforms */
+  name: string;
+  /** Array of tiles in this  */
   tiles: Tile[];
   display?: TileSetDisplay;
+  /** Should probably figure out how this array translates to the actual dimensions */
   dimensions: number[];
 
   private solvedSearches: Record<string, Tile[][]> = {};
 
   constructor(
+    name: string,
     tiles: Tile[] = [],
     dimensions: number[] = [],
     display: TileSetDisplay | undefined = undefined
   ) {
+    this.name = name;
     this.id = uuid();
     this.tiles = tiles;
     this.dimensions = dimensions;
     this.display = display;
   }
 
-  static empty(length: number) {
-    return new TileSet(Array.from({ length }).map(() => Tile.empty()));
+  static empty(name: string, length: number) {
+    return new TileSet(
+      name,
+      Array.from({ length }).map(() => Tile.empty())
+    );
   }
 
-  static fromCorpusTileSet(tiles: CorpusTileExport) {
+  static fromCorpusTileSet(name: string, tiles: CorpusTileExport) {
     return new TileSet(
+      name,
       Object.entries(tiles).flatMap(([letter, { count, score }]) =>
         Array.from({ length: count }).map(() => new Tile([letter], { score }))
       )
@@ -114,10 +125,10 @@ export class TileSet {
   };
 
   /**
-   * Swap tiles with the specied other letterbox
-   * @param toBox Destination letterbox
-   * @param fromLetterId letter id in this letterbox to move to toBox
-   * @param toLetterId letter id in toBox to move to this letterbox
+   * Swap tiles with the specied other tileset
+   * @param toBox Destination tileset
+   * @param fromLetterId letter id in this tileset to move to toBox
+   * @param toLetterId letter id in toBox to move to this tileset
    */
   swapWith = (toBox: TileSet, fromLetterId: string, toLetterId: string) => {
     const fromLetterIdx = this.tiles.findIndex(({ id }) => id === fromLetterId);
@@ -185,11 +196,12 @@ export class TileSet {
     this.tiles = newLetters;
   };
 
-  clone = (): TileSet => new TileSet([...this.tiles]);
+  clone = (): TileSet => new TileSet(this.name, [...this.tiles]);
 
   /** Creates a new TileSet of the same size as this one, filled with empty tiles */
   emptyClone = (): TileSet =>
     new TileSet(
+      this.name,
       Array.from({ length: this.tiles.length }).map(() => Tile.empty())
     );
 
@@ -206,7 +218,7 @@ export class TileSet {
     return this.tiles.map(({ values }) => values.join("/")).join(" ");
   };
 
-  selectRandom = (size: number, replaceWith?: Tile): TileSet => {
+  selectRandom = (name: string, size: number, replaceWith?: Tile): TileSet => {
     const newLetters: Tile[] = [];
     for (let i = 0; i < size; i++) {
       const nextLetter = this.popRandom(replaceWith?.clone());
@@ -216,7 +228,7 @@ export class TileSet {
         throw new Error("Could not create board");
       }
     }
-    return new TileSet(newLetters);
+    return new TileSet(name, newLetters);
   };
 
   search = (s: string, opts?: SearchOpts): Tile[][] => {

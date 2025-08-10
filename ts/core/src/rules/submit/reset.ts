@@ -1,6 +1,6 @@
 import { submissionRule } from "../events";
 import { Rule, State } from "../../types";
-import { getLetterboxById } from "../utils";
+import { getTileSet, TileSetIdentifier } from "../utils";
 
 /**
  * Function for making a rule that will, on submit, move tiles from "play areas" to "discard piles" on submit
@@ -8,7 +8,7 @@ import { getLetterboxById } from "../utils";
  * @returns
  */
 export function reset(
-  getResetMap: (state: State) => Record<string, string>,
+  resetMap: [from: TileSetIdentifier, to: TileSetIdentifier][],
 ): Rule<"submit", "reset"> {
   return submissionRule({
     id: "reset",
@@ -17,14 +17,9 @@ export function reset(
       // Clone the current state of the boxes
       const tileSets = s.tileSets.map((b) => b.clone());
 
-      const resetMap = Object.entries(getResetMap(s)).map(
-        ([playAreaId, discardId]) => [
-          getLetterboxById(s, playAreaId),
-          getLetterboxById(s, discardId),
-        ],
-      );
-
-      for (const [from, to] of resetMap) {
+      for (const [fromId, toId] of resetMap) {
+        const from = getTileSet(s, fromId);
+        const to = getTileSet(s, toId);
         if (from == null || to == null) {
           throw new Error("Invalid discard pile");
         }

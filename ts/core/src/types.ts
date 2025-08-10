@@ -1,4 +1,4 @@
-import { TileSet } from "./TileSet";
+import { Tile, TileSet } from "./TileSet";
 
 /** Label used for translation */
 export type Label =
@@ -97,6 +97,29 @@ export type Invalidity = {
   invalidSectionIds?: string[];
 };
 
+export type Move = Move[] | TileMove | TileInsert;
+
+export type TileMove = {
+  action: // source tile is duplicated to destination, which is destroyed
+  | "duplicate"
+    // source tile is swapped with destination tile
+    | "swap";
+  source: Target;
+  destination: Target;
+};
+
+export type TileInsert = {
+  action: "insert";
+  tile: Tile;
+  destination: Target;
+};
+
+export type Target = {
+  tile: Tile;
+  tileSetName: string;
+  index: number;
+};
+
 /** State of the Word Game is stored */
 export type State = {
   tileSets: TileSet[];
@@ -107,7 +130,6 @@ export type State = {
   lastModifiedTime: number;
   score: Score;
   invalidities: Invalidity[];
-  /** Ordered list of partial changes active in this state */
-  uncommitted?: State[];
+  moves?: Move[];
   previous?: State;
 };

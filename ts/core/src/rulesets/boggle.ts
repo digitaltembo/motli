@@ -9,44 +9,36 @@ import { VALIDATE_ON_ENTER } from "../rules/enter/validateOnEnter";
 import { SUBMIT_IF_VALIDATED } from "../rules/validators/submitIfValidated";
 
 export function boggle(dictionary: Dictionary, tiles: TileSet): State {
-  const playArea = TileSet.empty(16);
+  const playArea = TileSet.empty("playArea", 16);
   playArea.dimensions = [16];
   playArea.display = { style: "playArea", underline: true };
 
-  const board = tiles.selectRandom(16);
-  board.dimensions = [4];
-  board.display = { style: "board" };
+  const hand = tiles.selectRandom("hand", 16);
+  hand.dimensions = [4];
+  hand.display = { style: "hand" };
 
   const initialState: State = {
-    tileSets: [board, playArea],
+    tileSets: [hand, playArea],
     dictionaries: [dictionary],
     lastModifiedTime: Date.now(),
     invalidities: [],
     score: new Score(),
     rules: [
       // on enter
-      addString(
-        "toPlayArea",
-        (s) =>
-          s.tileSets.find(
-            ({ display }) => display?.style === "board"
-          ) as TileSet,
-        (s) =>
-          s.tileSets.find(
-            ({ display }) => display?.style === "playArea"
-          ) as TileSet,
-        { duplicate: true, replaceEmpties: true }
-      ),
+      addString("toPlayArea", hand.name, playArea.name, {
+        duplicate: true,
+        replaceEmpties: true,
+      }),
       VALIDATE_ON_ENTER,
 
       // on validate
-      realWord(() => [playArea]),
-      noRepeats(() => [playArea]),
+      realWord([playArea.name]),
+      noRepeats([playArea.name]),
       SUBMIT_IF_VALIDATED,
 
       // on submit
       SUBMISSION_SCORE,
-      reset(() => ({ [playArea.id]: board.id })),
+      reset([[playArea.name, hand.name]]),
     ],
   };
   return initialState;

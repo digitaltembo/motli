@@ -83,13 +83,13 @@ function colored(s: string, colors: number[]) {
 function displayTileRow(
   tiles: Tile[],
   maxTileWidth: number,
-  display?: TileSetDisplay
+  display?: TileSetDisplay,
 ) {
   const t = (t: Tile) => {
     const contents =
       `${t.values.join("/") ?? ""}${display?.score ? subscript(t.score) : ""}`.padStart(
         maxTileWidth,
-        display?.underline ? "_" : " "
+        display?.underline ? "_" : " ",
       );
     return colored(display?.boxed ? `[${contents}]` : contents, t.colors);
   };

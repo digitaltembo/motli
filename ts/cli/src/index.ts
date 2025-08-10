@@ -12,24 +12,24 @@ async function main() {
         repl(
           boggle(
             await loadDictionaryFromFile(args.dictionary),
-            await loadTilesFromFile(args.tiles)
-          )
+            await loadTilesFromFile("bag", args.tiles),
+          ),
         );
         break;
       case "scrabble":
         repl(
           scrabble(
             await loadDictionaryFromFile(args.dictionary),
-            await loadTilesFromFile(args.tiles),
-            true
-          )
+            await loadTilesFromFile("bag", args.tiles),
+            true,
+          ),
         );
         break;
 
       // just used for testing whatever I feel like at the time
       case "test": {
         const d = await loadDictionaryFromFile(args.dictionary);
-        const t = await loadTilesFromFile(args.tiles);
+        const t = await loadTilesFromFile("bag", args.tiles);
         console.log({ d, t });
       }
     }

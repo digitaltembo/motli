@@ -1,15 +1,14 @@
 import { validationRule } from "../events";
-import { TileSet } from "../../TileSet";
 import { Rule, State } from "../../types";
-import { addValidationErrors, potentialState } from "../utils";
+import { addValidationErrors, getTileSets, TileSetIdentifier } from "../utils";
 
 type RuleTrackingSubmissions = Rule<"validate", "noRepeats"> & {
   submittedWords: Set<string>;
 };
 
 export function noRepeats(
-  getPlayAreas: (state: State) => TileSet[],
-  allowDuplicatesInSingleSubmission?: boolean
+  playAreaIds: TileSetIdentifier[],
+  allowDuplicatesInSingleSubmission?: boolean,
 ) {
   const submittedWords = new Set<string>([]);
 
@@ -20,7 +19,7 @@ export function noRepeats(
     },
     submittedWords,
     handle: (state: State) => {
-      const playAreas = getPlayAreas(potentialState(state));
+      const playAreas = getTileSets(state, playAreaIds);
       for (const area of playAreas) {
         const submittedWord = area.toString();
         if (submittedWords.has(submittedWord)) {

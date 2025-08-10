@@ -20,7 +20,7 @@ function registerEvent<EventType extends string>(handledEvent: EventType) {
     Id extends string,
     RuleType extends Rule<EventType, Id> = Rule<EventType, Id>,
   >(
-    r: SingleEventRule<EventType, Id, RuleType>
+    r: SingleEventRule<EventType, Id, RuleType>,
   ): RuleType => {
     const handle = r.handle;
     return {
@@ -35,7 +35,7 @@ function registerEvent<EventType extends string>(handledEvent: EventType) {
 }
 
 function _registerEvents<EventType extends string>(
-  handledEvents: Set<EventType>
+  handledEvents: Set<EventType>,
 ) {
   return <Id extends string>(r: EventlessRule<EventType, Id>) => ({
     ...r,
