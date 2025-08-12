@@ -104,3 +104,14 @@ func (n NorvigFreqs) GetWordList() []*Word {
 	}
 	return ws
 }
+
+// A bit ambiguous, but the blog post was here: https://norvig.com/mayzner.html, and doesn't
+// provide additional licensing commentary beyond that provided by the underlying Google Ngrams
+// project, whose FAQ describes what seems to be a public domain license
+// per https://books.google.com/ngrams/info#:~:text=Ngram%20Viewer%20graphs%20and%20data%20may%20be%20freely%20used%20for%20any%20purpose
+func (n NorvigFreqs) Attribution() Attribution {
+	return Attribution{
+		License: "CC0",
+		Source:  "https://books.google.com/ngrams",
+	}
+}

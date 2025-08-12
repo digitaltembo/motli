@@ -80,10 +80,16 @@ type Word struct {
 	Categories []int  `json:"cats,omitempty"`
 	Freq       int    `json:"freq,omitempty"`
 }
+
+type Attribution struct {
+	License string `json:"license"`
+	Source  string `json:"source"`
+}
 type WordSource interface {
 	GetCategory(catId int) string
 	GetWord(w string) *Word
 	GetWordList() []*Word
+	Attribution() Attribution
 }
 
 func ListWordSources() {
@@ -179,6 +185,10 @@ func (f *filteredWordSource) GetWordList() (ret []*Word) {
 		}
 	}
 	return
+}
+
+func (f *filteredWordSource) Attribution() Attribution {
+	return f.s.Attribution()
 }
 
 func FilterWordSource(source WordSource, filter func(*Word) bool) WordSource {

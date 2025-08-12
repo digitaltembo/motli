@@ -11,6 +11,8 @@ import (
 )
 
 type DictionaryForSerialization struct {
+	License    string         `json:"license"`
+	Source     string         `json:"source"`
 	Categories map[int]string `json:"categories"`
 	Words      []interface{}  `json:"words"`
 }
@@ -24,7 +26,11 @@ func GetDictionary(wordSourceId sources.WordSourceId) error {
 	sort.Slice(words, func(i, j int) bool {
 		return words[i].Word < words[j].Word
 	})
-	d := DictionaryForSerialization{Categories: map[int]string{}}
+	a := wordSource.Attribution()
+	d := DictionaryForSerialization{
+		Categories: map[int]string{},
+		License:    a.License,
+		Source:     a.Source}
 	for _, w := range words {
 		d.Words = append(d.Words, w.Word)
 

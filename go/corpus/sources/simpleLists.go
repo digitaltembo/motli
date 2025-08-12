@@ -8,30 +8,63 @@ import (
 	"github.com/digitaltembo/motli/go/corpus/utils"
 )
 
-var urls = map[WordSourceId]string{
+type ListSource struct {
+	Url     string
+	License string
+	Source  string
+	Set     map[string]struct{}
+}
+
+// Map of word sources to urls where we can just download newline-separated utf8 encoded lists of words and nothing else
+var urls = map[WordSourceId]ListSource{
 	// [Letterpress](https://github.com/lorenbrichter/Words/tree/master) is a wordgame developed
 	// by Loren Brichter, which uses a word list that he hand tuned from a collection of other
 	// lists and released into creative commons
-	WordSourceId_EnLetterpress: "https://github.com/lorenbrichter/Words/raw/refs/heads/master/Words/en.txt",
-	WordSourceId_DeLetterpress: "https://github.com/lorenbrichter/Words/raw/refs/heads/master/Words/de.txt",
-	WordSourceId_EsLetterpress: "https://github.com/lorenbrichter/Words/raw/refs/heads/master/Words/es.txt",
-	WordSourceId_FrLetterpress: "https://github.com/lorenbrichter/Words/raw/refs/heads/master/Words/fr.txt",
+	WordSourceId_EnLetterpress: ListSource{
+		Url:     "https://github.com/lorenbrichter/Words/raw/refs/heads/master/Words/en.txt",
+		License: "CC0",
+		Source:  "https://github.com/lorenbrichter/Words/tree/master",
+	},
+	WordSourceId_DeLetterpress: ListSource{
+		Url:     "https://github.com/lorenbrichter/Words/raw/refs/heads/master/Words/de.txt",
+		License: "CC0",
+		Source:  "https://github.com/lorenbrichter/Words/tree/master",
+	},
+	WordSourceId_EsLetterpress: ListSource{
+		Url:     "https://github.com/lorenbrichter/Words/raw/refs/heads/master/Words/es.txt",
+		License: "CC0",
+		Source:  "https://github.com/lorenbrichter/Words/tree/master",
+	},
+	WordSourceId_FrLetterpress: ListSource{
+		Url:     "https://github.com/lorenbrichter/Words/raw/refs/heads/master/Words/fr.txt",
+		License: "CC0",
+		Source:  "https://github.com/lorenbrichter/Words/tree/master",
+	},
 
 	// [YAWL](https://www.gtoal.com/wordgames/yawl/README) is Yet Another Word List, compiled by
 	// Mendel Leo Cooper (a.k.a. thegrendel), last updated 2008, released in the public domain.
 	// I believe it is a superset of ENABLE
-	WordSourceId_EnYawl: "https://www.gtoal.com/wordgames/yawl/word.list",
+	WordSourceId_EnYawl: ListSource{
+		Url:     "https://www.gtoal.com/wordgames/yawl/word.list",
+		License: "CC0",
+		Source:  "https://www.gtoal.com/wordgames/yawl/README",
+	},
 
 	// [ENABLE](https://everything2.com/title/ENABLE+word+list) is the Enhanced North American
 	// Benchmark LEexicon, compiled by Alan Beale (with some help from Mendel Cooper), seems like
 	// it was compiled as an alternative to the official scrabble dictionary.
-	WordSourceId_EnEnable: "https://github.com/MagicOctopusUrn/wordListsByLength/raw/refs/heads/master/unsorted.txt",
+	// Downloaded from the github repo https://github.com/MagicOctopusUrn/wordListsByLength, which
+	// is without a license and so I am guessing public domain, as the everything2 article claims
+	// ENABLE itself is
+	WordSourceId_EnEnable: ListSource{
+		Url:     "https://github.com/MagicOctopusUrn/wordListsByLength/raw/refs/heads/master/unsorted.txt",
+		License: "CC0",
+		Source:  "https://github.com/MagicOctopusUrn/wordListsByLength",
+	},
 }
 
-type WordSet map[string]struct{}
-
 func DownloadSimpleList(source WordSourceId) (string, error) {
-	url, ok := urls[source]
+	listSource, ok := urls[source]
 	if !ok {
 		return "", fmt.Errorf("invalid simple word list: %s", source)
 	}
@@ -41,7 +74,7 @@ func DownloadSimpleList(source WordSourceId) (string, error) {
 		return "", fmt.Errorf("failed to find norvig location: %w", err)
 	}
 	if !utils.FileExists(target) {
-		err = utils.DownloadFile(target, url)
+		err = utils.DownloadFile(target, listSource.Url)
 		if err != nil {
 			return "", fmt.Errorf("failed to download norvig file: %w", err)
 		}
@@ -49,8 +82,13 @@ func DownloadSimpleList(source WordSourceId) (string, error) {
 	return target, nil
 }
 
-func newSimpleList(source WordSourceId) (WordSet, error) {
-	s := WordSet{}
+func newSimpleList(source WordSourceId) (*ListSource, error) {
+	listSource, ok := urls[source]
+	if !ok {
+		return nil, fmt.Errorf("invalid simple word list: %s", source)
+	}
+	listSource.Set = map[string]struct{}{}
+
 	filepath, err := DownloadSimpleList(source)
 	if err != nil {
 		return nil, fmt.Errorf("failed to download norvig file: %w", err)
@@ -64,49 +102,56 @@ func newSimpleList(source WordSourceId) (WordSet, error) {
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		t := scanner.Text()
-		s[t] = struct{}{}
+		listSource.Set[t] = struct{}{}
 	}
 
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("got error while scanning norvig file: %w", err)
 	}
 
-	return s, nil
+	return &listSource, nil
 }
 
-func (n WordSet) Alphabet() string {
+func (l ListSource) Alphabet() string {
 	return "abcdefghijklmnopqrstuvwxyz"
 }
 
-func (n WordSet) Read() (chan *LanguageBit, error) {
+func (l ListSource) Read() (chan *LanguageBit, error) {
 	outCh := make(chan *LanguageBit)
-	go func(ws WordSet, outCh chan *LanguageBit) {
+	go func(l ListSource, outCh chan *LanguageBit) {
 		defer func(outCh chan *LanguageBit) {
 			outCh <- nil
 			close(outCh)
 		}(outCh)
 
-		for word, _ := range ws {
+		for word, _ := range l.Set {
 			outCh <- &LanguageBit{word, 1}
 		}
-	}(n, outCh)
+	}(l, outCh)
 	return outCh, nil
 }
 
-func (n WordSet) GetCategory(catId int) string { return "" }
-func (n WordSet) GetWord(s string) *Word {
-	_, ok := n[s]
+func (l ListSource) GetCategory(catId int) string { return "" }
+func (l ListSource) GetWord(s string) *Word {
+	_, ok := l.Set[s]
 	if !ok {
 		return nil
 	}
 	return &Word{Word: s, Freq: 1, Categories: []int{}}
 }
-func (n WordSet) GetWordList() []*Word {
-	ws := make([]*Word, len(n))
+func (l ListSource) GetWordList() []*Word {
+	ws := make([]*Word, len(l.Set))
 	i := 0
-	for k, _ := range n {
+	for k, _ := range l.Set {
 		ws[i] = &Word{Word: k, Freq: 1, Categories: []int{}}
 		i++
 	}
 	return ws
+}
+
+func (l ListSource) Attribution() Attribution {
+	return Attribution{
+		License: l.License,
+		Source:  l.Source,
+	}
 }

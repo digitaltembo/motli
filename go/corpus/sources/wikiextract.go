@@ -182,6 +182,18 @@ func (w *wikiExtractWordSource) GetWordList() []*Word {
 	return slices.Collect(maps.Values((w.words)))
 }
 
+// Underlying Wiktionary data is issued under both CC-BY-SA and GFDL, and according to
+// https://wiki.creativecommons.org/wiki/ShareAlike_compatibility this becomes compatible
+// with GPLv3 licesnsed software, requiring attribution and license virality
+// The data was preprocessed with the wiktextract tool, which was licensed under the MIT
+// license: https://github.com/tatuylonen/wiktextract?tab=License-1-ov-file#readme
+func (w *wikiExtractWordSource) Attribution() Attribution {
+	return Attribution{
+		License: "GPLv3",
+		Source:  "https://en.wiktionary.org/wiki/Wiktionary:Copyrights",
+	}
+}
+
 type wikiExtractLanguageSource struct {
 	language WikiExtractLanguage
 }
