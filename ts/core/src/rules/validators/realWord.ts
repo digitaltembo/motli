@@ -8,7 +8,7 @@ function validateState(
   playAreas: TileSet[],
 ): Invalidity | undefined {
   const invalidPlayAreas = playAreas.flatMap((playArea) => {
-    const word = playArea.toString();
+    const word = playArea.word();
     const valid = currentState.dictionaries.some((d) => d.contains(word));
     return valid ? [] : [playArea.id];
   });

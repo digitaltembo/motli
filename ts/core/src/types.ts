@@ -39,6 +39,8 @@ export type UsageAnalysis = {
 
 export type Dictionary = {
   contains: (s: string) => boolean;
+  /** Iterates over every word in the dictionary */
+  allWords: () => Iterable<Word>;
   subDictionary: (predicate: (w: Word) => boolean) => Dictionary;
   categoryLabel: (cat: WordCategory) => Label | null;
 };
@@ -50,7 +52,7 @@ export class Score {
 
   constructor(s?: Partial<Score>) {
     this.basePoints = s?.basePoints ?? 0;
-    this.multiplier = s?.multiplier ?? 0;
+    this.multiplier = s?.multiplier ?? 1;
     this.bonusPoints = s?.bonusPoints ?? 0;
   }
 
@@ -120,6 +122,19 @@ export type Target = {
   index: number;
 };
 
+/** An option offered to the player, chosen by typing its (1-indexed) number */
+export type Choice = {
+  label: Label;
+  /** The input that choosing this option is equivalent to typing */
+  input: string;
+};
+
+/** A participant in a multiplayer game */
+export type Player = {
+  name: string;
+  score: Score;
+};
+
 /** State of the Word Game is stored */
 export type State = {
   tileSets: TileSet[];
@@ -132,4 +147,45 @@ export type State = {
   invalidities: Invalidity[];
   moves?: Move[];
   previous?: State;
+  /** Identifier of the game being played, e.g. "wordle" */
+  game?: string;
+  /** Informational messages produced by the last command (cleared before each command) */
+  messages?: Label[];
+  /**
+   * Indices of tiles placed into each tile set (by name) during the current command,
+   * so that validation and scoring rules know what was just played. Cleared before each command
+   */
+  staged?: Record<string, number[]>;
+  /** Set once the game has finished, after which no further game commands are accepted */
+  over?: boolean;
+  /**
+   * Players taking turns, for multiplayer games. When set, scores are tracked per player
+   * (see rules/turns) rather than in `score`
+   */
+  players?: Player[];
+  /** Index into `players` of whose turn it is */
+  turn?: number;
+  /**
+   * Options offered by the last command instead of acting (e.g. where to place an
+   * ambiguous word). Cleared before each command
+   */
+  choices?: Choice[];
+  /**
+   * Messages for every player, not just whoever made the last play (e.g. that someone
+   * peeled), for games with players at separate screens. Cleared before each command
+   */
+  announcements?: Label[];
+  /**
+   * Whether players play at the same time instead of taking turns (e.g. boggle). Then
+   * `turn` is whoever is acting: it's set to the player making each play before it's applied
+   */
+  simultaneous?: boolean;
+  /** For timed games, when the game ends, by the game clock (see `now` in clock.ts) */
+  endsAt?: number;
+  /**
+   * Values the rules keep between commands (e.g. counters, words found so far). Kept in the
+   * state rather than in rules, so commands that are rolled back, or tried out on a copy,
+   * leave no trace. Values must be treated as immutable
+   */
+  vars?: Record<string, unknown>;
 };

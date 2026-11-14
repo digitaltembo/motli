@@ -1,3 +1,4 @@
+import { random } from "./random";
 import { uuid } from "./uuid";
 
 /** I dunno, prevent infinite loops or something */
@@ -15,8 +16,14 @@ export type SearchOpts = {
   customConstraint?: (tiles: Tile[]) => boolean;
 };
 
-/** Data format exported by running a tile analysis with the motli/go/corpus tool */
-export type CorpusTileExport = Record<string, { count: number; score: number }>;
+/**
+ * Data format exported by running a tile analysis with the motli/go/corpus tool.
+ * Either a bare count per letter, or a count and score per letter
+ */
+export type CorpusTileExport = Record<
+  string,
+  number | { count: number; score: number }
+>;
 
 export type LetterOpts = {
   score?: number;
@@ -43,15 +50,44 @@ export class Tile {
   }
 
   toString = () => this.values.join("/");
-  clone = () => new Tile(this.values, { ...this });
+  clone = () =>
+    new Tile([...this.values], { ...this, colors: [...this.colors] });
 }
-type SetStyle = "bag" | "hand" | "playArea";
+type SetStyle = "bag" | "hand" | "playArea" | "hidden";
+
+/** Semantic tile colors, stored as numbers in Tile.colors */
+export const TILE_COLOR = {
+  /** Right letter, right place */
+  correct: 5,
+  /** Right letter, wrong place */
+  present: 6,
+  /** Letter not in the answer */
+  absent: 7,
+} as const;
 export type TileSetDisplay = {
   style?: SetStyle;
   score?: boolean;
   color?: boolean;
   boxed?: boolean;
   underline?: boolean;
+  /** Heading shown above the tile set */
+  title?: string;
+  /** Only show the number of tiles rather than the tiles themselves */
+  countOnly?: boolean;
+  /** Don't render empty tiles */
+  hideEmpty?: boolean;
+  /** Only render the bounding box of non-empty tiles of a 2d tile set */
+  crop?: boolean;
+  /** Show row numbers / column letters around a 2d tile set */
+  coordinates?: boolean;
+  /** Left-align tile contents (e.g. for tiles holding whole words) */
+  leftAlign?: boolean;
+  /** Render the tiles sorted alphabetically */
+  sorted?: boolean;
+  /** Only show this tile set to its owner, when it is their turn */
+  private?: boolean;
+  /** Render without surrounding blank lines */
+  compact?: boolean;
 };
 
 /** Collection of tiles */
@@ -65,6 +101,8 @@ export class TileSet {
   display?: TileSetDisplay;
   /** Should probably figure out how this array translates to the actual dimensions */
   dimensions: number[];
+  /** Index of the player this tile set belongs to, in multiplayer games */
+  owner?: number;
 
   private solvedSearches: Record<string, Tile[][]> = {};
 
@@ -72,7 +110,7 @@ export class TileSet {
     name: string,
     tiles: Tile[] = [],
     dimensions: number[] = [],
-    display: TileSetDisplay | undefined = undefined
+    display: TileSetDisplay | undefined = undefined,
   ) {
     this.name = name;
     this.id = uuid();
@@ -84,22 +122,67 @@ export class TileSet {
   static empty(name: string, length: number) {
     return new TileSet(
       name,
-      Array.from({ length }).map(() => Tile.empty())
+      Array.from({ length }).map(() => Tile.empty()),
     );
   }
 
   static fromCorpusTileSet(name: string, tiles: CorpusTileExport) {
     return new TileSet(
       name,
-      Object.entries(tiles).flatMap(([letter, { count, score }]) =>
-        Array.from({ length: count }).map(() => new Tile([letter], { score }))
-      )
+      Object.entries(tiles).flatMap(([letter, entry]) => {
+        const { count, score } =
+          typeof entry === "number" ? { count: entry, score: 1 } : entry;
+        return Array.from({ length: count }).map(
+          () => new Tile([letter], { score }),
+        );
+      }),
     );
   }
 
   get length() {
     return this.tiles.length;
   }
+
+  /** Number of non-empty tiles */
+  get filledCount() {
+    return this.tiles.filter((t) => !t.empty).length;
+  }
+
+  /** Width of a 2d tile set (or the full length if it is 1d) */
+  get width() {
+    return this.dimensions[0] ?? this.tiles.length;
+  }
+
+  get height() {
+    return Math.ceil(this.tiles.length / this.width);
+  }
+
+  /** Index of the tile at the provided row and column, or -1 if out of bounds */
+  indexOf = (row: number, col: number) => {
+    if (row < 0 || col < 0 || col >= this.width || row >= this.height) {
+      return -1;
+    }
+    return row * this.width + col;
+  };
+
+  /** Tile at the provided row and column, or undefined if out of bounds */
+  at = (row: number, col: number): Tile | undefined => {
+    const i = this.indexOf(row, col);
+    return i < 0 ? undefined : this.tiles[i];
+  };
+
+  /** [row, col] of the provided index */
+  coordsOf = (index: number): [row: number, col: number] => [
+    Math.floor(index / this.width),
+    index % this.width,
+  ];
+
+  /** The word spelled by the non-empty tiles of this set, using each tile's first value */
+  word = (): string =>
+    this.tiles
+      .filter((t) => !t.empty)
+      .map(({ values }) => values[0] ?? "")
+      .join("");
   add = (t: Tile, replaceEmpties?: boolean) => {
     if (replaceEmpties) {
       const idx = this.tiles.findIndex(({ values }) => values.length === 0);
@@ -138,7 +221,7 @@ export class TileSet {
     }
     this.swapIn(
       toBox.swapIn(this.tiles[fromLetterIdx], toLetterIdx),
-      fromLetterIdx
+      fromLetterIdx,
     );
   };
 
@@ -151,7 +234,7 @@ export class TileSet {
     if (this.tiles.length == 0) {
       return null;
     }
-    const index = Math.floor(Math.random() * this.tiles.length);
+    const index = Math.floor(random() * this.tiles.length);
     return this.popSpecific(this.tiles[index], replaceWith);
   };
 
@@ -162,8 +245,8 @@ export class TileSet {
    * @returns the letter that was removed, or null if the specified letter isn't in the letter box
    */
   popIndex = (index: number, replaceWith?: Tile): Tile | null => {
-    if (index < this.tiles.length) {
-      this.popSpecific(this.tiles[index], replaceWith);
+    if (index >= 0 && index < this.tiles.length) {
+      return this.popSpecific(this.tiles[index], replaceWith);
     }
     return null;
   };
@@ -196,14 +279,42 @@ export class TileSet {
     this.tiles = newLetters;
   };
 
-  clone = (): TileSet => new TileSet(this.name, [...this.tiles]);
+  clone = (): TileSet => {
+    const clone = new TileSet(
+      this.name,
+      [...this.tiles],
+      [...this.dimensions],
+      this.display && { ...this.display },
+    );
+    clone.owner = this.owner;
+    return clone;
+  };
 
   /** Creates a new TileSet of the same size as this one, filled with empty tiles */
   emptyClone = (): TileSet =>
     new TileSet(
       this.name,
-      Array.from({ length: this.tiles.length }).map(() => Tile.empty())
+      Array.from({ length: this.tiles.length }).map(() => Tile.empty()),
+      [...this.dimensions],
+      this.display && { ...this.display },
     );
+
+  /**
+   * Moves up to n random tiles out of this set and into the destination, filling its empty slots first
+   * @returns the tiles drawn
+   */
+  drawInto = (dest: TileSet, n: number): Tile[] => {
+    const drawn: Tile[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = this.popRandom();
+      if (t == null) {
+        break;
+      }
+      dest.add(t, true);
+      drawn.push(t);
+    }
+    return drawn;
+  };
 
   /** Removes all tiles from this TileSet, adding them to the provided TileSet */
   emptyInto = (output: TileSet, onlyEmptySlots?: boolean) => {
@@ -284,7 +395,7 @@ export class TileSet {
           currentPrefix.length < acc[0].length
             ? [currentPrefix, currentSolutions]
             : acc,
-        [{ length: Number.POSITIVE_INFINITY } as string, []]
+        [{ length: Number.POSITIVE_INFINITY } as string, []],
       );
       if (prefix) {
         this.solvedSearches[prefix] = soFar;
@@ -317,7 +428,10 @@ export class TileSet {
           if (section in this.solvedSearches) {
             for (const partialSolution of this.solvedSearches[section]) {
               if (returnSolutions) {
-                const potentialSolution = [...soFar[0], ...partialSolution];
+                const potentialSolution = [
+                  ...(soFar[0] ?? []),
+                  ...partialSolution,
+                ];
                 if (matchesConstraints(potentialSolution)) {
                   return [potentialSolution];
                 }
@@ -328,7 +442,7 @@ export class TileSet {
             for (const tile of this.tiles) {
               if (tile.values.includes(section)) {
                 if (returnSolutions) {
-                  return [[...soFar[0], tile]];
+                  return [[...(soFar[0] ?? []), tile]];
                 }
                 addSolution(section, [tile]);
               }

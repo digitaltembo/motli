@@ -1,0 +1,139 @@
+/**
+ * Messages for playing a game across several surfaces (one per player). Every surface runs
+ * its own copy of the game, started from the same seed and settings, and a relay puts every
+ * player's input into one order and broadcasts it, so every copy applies the same plays in
+ * the same order and stays in sync. Messages are plain JSON objects
+ */
+
+/** A connected surface, by the id the relay gave it */
+export type PeerInfo = { id: number; name: string };
+
+/** Messages surfaces send to the relay */
+export type ClientMessage =
+  /** Asks to be seated in the game */
+  | { type: "join"; name: string }
+  /** A line of input for the game, e.g. "cat 8h" or "/swap qz" */
+  | { type: "submit"; input: string };
+
+/** Messages the relay sends to surfaces */
+export type ServerMessage =
+  /** Sent to a surface after it joins, with its id */
+  | { type: "welcome"; id: number; expected: number }
+  /** Who has joined so far, and how many players the game is waiting for */
+  | { type: "lobby"; players: PeerInfo[]; expected: number }
+  /**
+   * Everyone is here: start the game. Players are in turn order, and `config` holds the
+   * game's settings, in whatever form the surfaces agree on
+   */
+  | { type: "start"; seed: number; players: PeerInfo[]; config: unknown }
+  /**
+   * A play, numbered in the order every surface must apply it, by the index of the player
+   * in `start.players`, made `at` milliseconds after the game started (by the relay's clock)
+   */
+  | { type: "play"; seq: number; player: number; input: string; at: number }
+  /** A surface disconnected */
+  | { type: "left"; id: number; name: string }
+  | { type: "error"; message: string };
+
+export type Message = ClientMessage | ServerMessage;
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj =>
+  typeof v === "object" && v != null && !Array.isArray(v);
+const isInt = (v: unknown): v is number => Number.isInteger(v);
+const isStr = (v: unknown): v is string => typeof v === "string";
+const isPeer = (v: unknown): v is PeerInfo =>
+  isObj(v) && isInt(v.id) && isStr(v.name);
+const isPeers = (v: unknown): v is PeerInfo[] =>
+  Array.isArray(v) && v.every(isPeer);
+
+/** Validates a message from a surface, returning null if it isn't one */
+export function parseClientMessage(raw: unknown): ClientMessage | null {
+  if (!isObj(raw)) {
+    return null;
+  }
+  switch (raw.type) {
+    case "join":
+      return isStr(raw.name) ? { type: "join", name: raw.name } : null;
+    case "submit":
+      return isStr(raw.input) ? { type: "submit", input: raw.input } : null;
+  }
+  return null;
+}
+
+/** Validates a message from the relay, returning null if it isn't one */
+export function parseServerMessage(raw: unknown): ServerMessage | null {
+  if (!isObj(raw)) {
+    return null;
+  }
+  switch (raw.type) {
+    case "welcome":
+      return isInt(raw.id) && isInt(raw.expected)
+        ? { type: "welcome", id: raw.id, expected: raw.expected }
+        : null;
+    case "lobby":
+      return isPeers(raw.players) && isInt(raw.expected)
+        ? { type: "lobby", players: raw.players, expected: raw.expected }
+        : null;
+    case "start":
+      return isInt(raw.seed) && isPeers(raw.players)
+        ? {
+            type: "start",
+            seed: raw.seed,
+            players: raw.players,
+            config: raw.config,
+          }
+        : null;
+    case "play":
+      return isInt(raw.seq) &&
+        isInt(raw.player) &&
+        isStr(raw.input) &&
+        isInt(raw.at)
+        ? {
+            type: "play",
+            seq: raw.seq,
+            player: raw.player,
+            input: raw.input,
+            at: raw.at,
+          }
+        : null;
+    case "left":
+      return isInt(raw.id) && isStr(raw.name)
+        ? { type: "left", id: raw.id, name: raw.name }
+        : null;
+    case "error":
+      return isStr(raw.message)
+        ? { type: "error", message: raw.message }
+        : null;
+  }
+  return null;
+}
+
+/** Encodes a message as a single line of JSON, for stream transports */
+export function encodeLine(message: Message): string {
+  return JSON.stringify(message) + "\n";
+}
+
+/**
+ * Splits a stream of text into lines of JSON, buffering partial lines between chunks
+ * (e.g. for sockets, which don't preserve message boundaries)
+ */
+export class LineDecoder {
+  private buffer = "";
+
+  /** @returns the JSON values of every complete line so far (undefined for lines that aren't JSON) */
+  push(chunk: string): unknown[] {
+    this.buffer += chunk;
+    const lines = this.buffer.split("\n");
+    this.buffer = lines.pop() ?? "";
+    return lines
+      .filter((line) => line.trim() !== "")
+      .map((line) => {
+        try {
+          return JSON.parse(line);
+        } catch {
+          return undefined;
+        }
+      });
+  }
+}

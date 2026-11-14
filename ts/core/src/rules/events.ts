@@ -80,3 +80,11 @@ type ScoreByLetterEvent = typeof SCORE_BY_LETTER;
  */
 export const scoreByLetterRule =
   registerEvent<ScoreByLetterEvent>(SCORE_BY_LETTER);
+
+/**
+ * Rules for game-specific commands, e.g. "/peel" or "/flip" typed into a repl. The payload
+ * is whatever arguments followed the command
+ */
+export function commandRule<EventType extends string>(event: EventType) {
+  return registerEvent<EventType>(event);
+}

@@ -1,28 +1,37 @@
 import { validationRule } from "../events";
-import { Rule, State } from "../../types";
-import { addValidationErrors, getTileSets, TileSetIdentifier } from "../utils";
+import { State } from "../../types";
+import {
+  addValidationErrors,
+  getTileSets,
+  getVar,
+  setVar,
+  TileSetIdentifier,
+} from "../utils";
 
-type RuleTrackingSubmissions = Rule<"validate", "noRepeats"> & {
-  submittedWords: Set<string>;
-};
-
+/**
+ * Rejects words that were already submitted. Submitted words are kept in the state (under
+ * `key`), so rejected or rolled back commands don't count
+ */
 export function noRepeats(
   playAreaIds: TileSetIdentifier[],
   allowDuplicatesInSingleSubmission?: boolean,
+  key = "submittedWords",
 ) {
-  const submittedWords = new Set<string>([]);
-
-  return validationRule<"noRepeats", RuleTrackingSubmissions>({
+  return validationRule<"noRepeats">({
     id: "noRepeats",
     label: {
       key: "rules.noRepeats",
     },
-    submittedWords,
     handle: (state: State) => {
+      const submitted = new Set(getVar<string[]>(state, key, []));
       const playAreas = getTileSets(state, playAreaIds);
+      const words: string[] = [];
       for (const area of playAreas) {
-        const submittedWord = area.toString();
-        if (submittedWords.has(submittedWord)) {
+        const submittedWord = area.word();
+        const seen =
+          submitted.has(submittedWord) ||
+          (!allowDuplicatesInSingleSubmission && words.includes(submittedWord));
+        if (seen) {
           return addValidationErrors(state, {
             label: {
               key: "invalid.playAreaHasDuplicateWord",
@@ -31,16 +40,9 @@ export function noRepeats(
             invalidSectionIds: [area.id],
           });
         }
-        if (!allowDuplicatesInSingleSubmission) {
-          submittedWords.add(submittedWord);
-        }
+        words.push(submittedWord);
       }
-      if (allowDuplicatesInSingleSubmission) {
-        for (const area of playAreas) {
-          submittedWords.add(area.toString());
-        }
-      }
-      return state;
+      return setVar(state, key, [...submitted, ...words]);
     },
   });
 }

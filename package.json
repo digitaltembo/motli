@@ -5,15 +5,19 @@
     "build": "tsc --build --verbose tsconfig.build.json",
     "test": "npm run test --workspaces",
     "lint": "eslint --fix && prettier --write .",
-    "cli": "npm run start --workspace ts/cli",
-    "verify": "npm run lint && npm run test && npm run build"
+    "cli": "npm run start --workspace ts/cli --",
+    "verify": "npm run lint && npm run test && npm run build",
+    "tui": "npm run start --workspace ts/tui --",
+    "web": "npm run dev --workspace ts/web --"
   },
   "author": "nolanhhawkins@gmail.com",
   "license": "MIT",
   "description": "One word game to rule them all and in the darkness bind them",
   "workspaces": [
     "ts/core",
-    "ts/cli"
+    "ts/cli",
+    "ts/tui",
+    "ts/web"
   ],
   "devDependencies": {
     "@eslint/js": "^9.32.0",

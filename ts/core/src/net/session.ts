@@ -1,0 +1,319 @@
+import { withClock } from "../clock";
+import { Random, seededRandom, withRandom } from "../random";
+import { addMessages, handledEvent, runCommand } from "../rules/utils";
+import { TypedEventTarget } from "../TypedEventTarget";
+import { Label, State } from "../types";
+import { Channel } from "./channel";
+import {
+  ClientMessage,
+  parseServerMessage,
+  PeerInfo,
+  ServerMessage,
+} from "./protocol";
+
+/** Creates the game from the players' names in turn order */
+export type CreateGame = (players: string[]) => State;
+
+/**
+ * Prepares to create the game from the relay's settings (e.g. loading its dictionary). The
+ * game itself must be created synchronously, drawing all its randomness from `random`, so
+ * that every surface creates the same game
+ */
+export type GameFactory = (config: unknown) => CreateGame | Promise<CreateGame>;
+
+export type PlayEvent = {
+  /** Index of the player who made the play */
+  player: number;
+  input: string;
+  /** Whether this surface made the play */
+  mine: boolean;
+};
+
+type SessionEventMap = {
+  /** Players who have joined so far */
+  lobby: { players: PeerInfo[]; expected: number };
+  start: State;
+  /** A play was applied (by anyone), changing `state` */
+  play: PlayEvent;
+  /** Someone disconnected, which ends the game */
+  left: { name: string };
+  error: string;
+  /** The connection to the relay closed */
+  closed: null;
+  /** Input that isn't a game command (e.g. /help), for the surface to handle */
+  unhandledCommand: [string, string[]];
+  /** Input was handled locally (rejected, or answered with choices) and not sent */
+  local: State;
+};
+
+/** Splits a line into a command and its arguments, as the Repl does */
+export function parseInput(line: string): [string, string[]] {
+  const args = line.trim().split(/\s+/);
+  return args[0].startsWith("/")
+    ? [args[0].substring(1), args.slice(1)]
+    : ["enter", args];
+}
+
+/**
+ * One player's view of a game played over a channel. Every surface runs its own copy of the
+ * game, seeded the same, and applies every play the relay broadcasts, in order. Input is
+ * checked locally first, so invalid plays and plays needing a choice (e.g. where to place a
+ * word) never leave this surface; only plays that will succeed are sent
+ */
+export class NetSession extends TypedEventTarget<SessionEventMap> {
+  /** The game, once started. Before then, undefined */
+  state?: State;
+  /** Index of this surface's player in the game's players, once started */
+  me = -1;
+  players: PeerInfo[] = [];
+  /** How many players the game is waiting for */
+  expected = 0;
+  private id = -1;
+  private seq = 0;
+  private rng: Random = Math.random;
+  private closed = false;
+  private startedAt = 0;
+  private timer?: ReturnType<typeof setTimeout>;
+  /** Messages are handled one at a time, since starting the game can take a while */
+  private queue: Promise<void> = Promise.resolve();
+
+  constructor(
+    private channel: Channel<ClientMessage, ServerMessage>,
+    private createGame: GameFactory,
+    name: string,
+  ) {
+    super();
+    channel.onMessage((raw) => {
+      this.queue = this.queue.then(() => this.receive(raw));
+    });
+    channel.onClose(() => {
+      this.closed = true;
+      clearTimeout(this.timer);
+      this.dispatchTypedEvent("closed", null);
+    });
+    channel.send({ type: "join", name });
+  }
+
+  /** Whether this surface's player can play now: always, in games played at the same time */
+  get isMyTurn() {
+    return (
+      this.state != null &&
+      !this.state.over &&
+      (this.state.simultaneous === true || this.state.turn === this.me)
+    );
+  }
+
+  /** Milliseconds since the game started here, which trails the relay's clock slightly */
+  elapsed() {
+    return Date.now() - this.startedAt;
+  }
+
+  /** Name of the player whose turn it is */
+  get currentName() {
+    return this.state?.players?.[this.state.turn ?? 0]?.name ?? "";
+  }
+
+  close() {
+    clearTimeout(this.timer);
+    this.channel.close();
+  }
+
+  /** Waits for the game to start */
+  started(): Promise<State> {
+    if (this.state) {
+      return Promise.resolve(this.state);
+    }
+    return new Promise((resolve, reject) => {
+      this.addTypedListener("start", resolve);
+      this.addTypedListener("error", (message) => reject(new Error(message)));
+      this.addTypedListener("closed", () =>
+        reject(new Error("The connection closed before the game started")),
+      );
+    });
+  }
+
+  /** Applies the input as the player, at the time (by the game clock) */
+  private apply(
+    state: State,
+    input: string,
+    player: number,
+    at: number,
+  ): State {
+    const [cmd, args] = parseInput(input);
+    if (!handledEvent(state, cmd)) {
+      return state;
+    }
+    // in games played at the same time, the turn is whoever's acting
+    const acting = state.simultaneous ? { ...state, turn: player } : state;
+    return withClock(
+      () => at,
+      () => runCommand(acting, cmd, ...args),
+    );
+  }
+
+  /**
+   * In timed games, once time's up, sends an empty play so every surface ends the game
+   * (by the relay's time, which is never earlier than this surface's)
+   */
+  private scheduleEnd() {
+    const endsAt = this.state?.endsAt;
+    if (endsAt == null) {
+      return;
+    }
+    const delay = Math.max(0, endsAt - this.elapsed()) + 100;
+    this.timer = setTimeout(() => {
+      if (this.state && !this.state.over && !this.closed) {
+        this.channel.send({ type: "submit", input: "" });
+        // in case a play was still on its way
+        this.scheduleEnd();
+      }
+    }, delay);
+    this.timer.unref?.();
+  }
+
+  private local(state: State) {
+    this.state = state;
+    this.dispatchTypedEvent("local", state);
+  }
+
+  private reject(label: Label) {
+    if (this.state) {
+      this.local({
+        ...this.state,
+        messages: [],
+        choices: undefined,
+        invalidities: [{ label }],
+      });
+    }
+  }
+
+  /** Handles a line typed by this surface's player */
+  handleInput = (line: string) => {
+    const trimmed = line.trim();
+    const state = this.state;
+    if (state == null) {
+      this.dispatchTypedEvent("error", "The game hasn't started yet");
+      return;
+    }
+    // typing the number of an offered choice is the same as typing its input
+    const choice = /^\d+$/.test(trimmed)
+      ? state.choices?.[parseInt(trimmed, 10) - 1]
+      : undefined;
+    const input = choice?.input ?? trimmed;
+    const [cmd, args] = parseInput(input);
+    if (!handledEvent(state, cmd)) {
+      this.dispatchTypedEvent("unhandledCommand", [cmd, args]);
+      return;
+    }
+    if (this.closed) {
+      return this.reject("invalid.disconnected");
+    }
+    if (state.over) {
+      return this.reject("invalid.gameOver");
+    }
+    if (!this.isMyTurn) {
+      return this.reject({
+        key: "invalid.notYourTurn",
+        opts: { name: this.currentName },
+      });
+    }
+    // try the play on a copy; randomness used here (e.g. drawing tiles) is thrown away,
+    // so it mustn't come from the game's shared random source
+    const trial = withRandom(Math.random, () =>
+      this.apply(state, input, this.me, this.elapsed()),
+    );
+    if (trial.invalidities.length > 0 || (trial.choices?.length ?? 0) > 0) {
+      // nothing changed in the game, so this is safe to show without telling anyone
+      return this.local(trial);
+    }
+    this.channel.send({ type: "submit", input });
+  };
+
+  private async receive(raw: unknown) {
+    const message = parseServerMessage(raw);
+    if (message == null) {
+      this.dispatchTypedEvent("error", "Invalid message from the relay");
+      return;
+    }
+    switch (message.type) {
+      case "welcome":
+        this.id = message.id;
+        return;
+      case "lobby":
+        this.players = message.players;
+        this.expected = message.expected;
+        this.dispatchTypedEvent("lobby", {
+          players: message.players,
+          expected: message.expected,
+        });
+        return;
+      case "start": {
+        this.players = message.players;
+        this.me = message.players.findIndex((p) => p.id === this.id);
+        this.rng = seededRandom(message.seed);
+        const names = message.players.map((p) => p.name);
+        try {
+          const create = await this.createGame(message.config);
+          // the game clock starts at 0, when the relay started the game
+          this.startedAt = Date.now();
+          this.state = withRandom(this.rng, () =>
+            withClock(
+              () => 0,
+              () => create(names),
+            ),
+          );
+        } catch (e) {
+          this.dispatchTypedEvent(
+            "error",
+            `Couldn't start the game: ${(e as Error).message}`,
+          );
+          this.close();
+          return;
+        }
+        this.scheduleEnd();
+        this.dispatchTypedEvent("start", this.state);
+        return;
+      }
+      case "play": {
+        if (this.state == null || message.seq !== this.seq + 1) {
+          this.dispatchTypedEvent(
+            "error",
+            "Out of sync with the other players",
+          );
+          this.close();
+          return;
+        }
+        this.seq = message.seq;
+        const state = this.state;
+        // plays out of turn are ignored, by every surface alike
+        if (
+          state.over ||
+          (!state.simultaneous && state.turn !== message.player)
+        ) {
+          return;
+        }
+        this.state = withRandom(this.rng, () =>
+          this.apply(state, message.input, message.player, message.at),
+        );
+        this.dispatchTypedEvent("play", {
+          player: message.player,
+          input: message.input,
+          mine: message.player === this.me,
+        });
+        return;
+      }
+      case "left":
+        if (this.state && !this.state.over) {
+          this.state = addMessages(
+            { ...this.state, over: true, choices: undefined },
+            { key: "message.playerLeft", opts: { name: message.name } },
+          );
+        }
+        this.dispatchTypedEvent("left", { name: message.name });
+        return;
+      case "error":
+        this.dispatchTypedEvent("error", message.message);
+        return;
+    }
+  }
+}

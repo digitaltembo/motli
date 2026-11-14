@@ -6,6 +6,9 @@
     },
     {
       "path": "ts/cli"
+    },
+    {
+      "path": "ts/tui"
     }
   ]
 }

@@ -1,0 +1,20 @@
+{
+  "name": "@motli/tui",
+  "version": "0.0.1",
+  "scripts": {
+    "start": "node --import tsx src/index.ts",
+    "test": "tsc --noEmit && node --import tsx --test 'src/**/*.test.ts'"
+  },
+  "author": "",
+  "license": "MIT",
+  "description": "Full screen terminal interface for playing motli games",
+  "dependencies": {
+    "@motli/cli": "^0.0.1",
+    "@motli/core": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.1.0",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3"
+  }
+}

@@ -5,6 +5,7 @@ import {
   addMoves,
   addValidationErrors,
   getTileSet,
+  stage,
   TileSetIdentifier,
 } from "../utils";
 
@@ -26,7 +27,8 @@ export function addString<Id extends string>(
       key: "rules.addString",
       opts: { id },
     },
-    handle: (s: State, content: string) => {
+    handle: (s: State, rawContent: string) => {
+      const content = rawContent?.toLowerCase();
       if (content == null) {
         throw new Error("Invalid string event thrown with content " + content);
       }
@@ -39,54 +41,51 @@ export function addString<Id extends string>(
       }
 
       const tilesToMove = source.search(content, opts?.searchOpts)[0];
-      if (tilesToMove.length == 0) {
+      if (tilesToMove == null || tilesToMove.length == 0) {
         return addValidationErrors(s, {
-          label: "invalid.invalidString",
+          label: { key: "invalid.invalidString", opts: { string: content } },
           invalidSectionIds: [source.id],
         });
       }
 
+      // either start at the beginning of the destination, or the first empty spot
+      const offset = opts?.replaceEmpties
+        ? Math.max(
+            0,
+            dest.tiles.findIndex((t) => t.empty),
+          )
+        : 0;
+      if (offset + tilesToMove.length > dest.tiles.length) {
+        return addValidationErrors(s, {
+          label: "invalid.tooManyTiles",
+          invalidSectionIds: [dest.id],
+        });
+      }
       if (tilesToMove.length > source.tiles.length && !opts?.duplicate) {
         return addValidationErrors(s, {
           label: "invalid.tooManyTiles",
           invalidSectionIds: [source.id],
         });
       }
-      if (opts?.duplicate) {
-        return addMoves(
-          s,
-          tilesToMove.map((t, idx) => ({
-            action: "duplicate",
-            source: {
-              tileSetName: source.name,
-              tile: t,
-              index: source.tiles.findIndex(({ id }) => id === t.id),
-            },
-            destination: {
-              tileSetName: dest.name,
-              tile: dest.tiles[idx],
-              index: idx,
-            },
-          })),
-        );
-      } else {
-        return addMoves(
-          s,
-          tilesToMove.map((t, idx) => ({
-            action: "swap",
-            source: {
-              tileSetName: source.name,
-              tile: t,
-              index: source.tiles.findIndex(({ id }) => id === t.id),
-            },
-            destination: {
-              tileSetName: dest.name,
-              tile: dest.tiles[idx],
-              index: idx,
-            },
-          })),
-        );
-      }
+
+      const destIndices = tilesToMove.map((_, idx) => idx + offset);
+      s = stage(s, dest.name, ...destIndices);
+      return addMoves(
+        s,
+        tilesToMove.map((t, idx) => ({
+          action: opts?.duplicate ? "duplicate" : "swap",
+          source: {
+            tileSetName: source.name,
+            tile: t,
+            index: source.tiles.findIndex(({ id }) => id === t.id),
+          },
+          destination: {
+            tileSetName: dest.name,
+            tile: dest.tiles[destIndices[idx]],
+            index: destIndices[idx],
+          },
+        })),
+      );
     },
   });
 }

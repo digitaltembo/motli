@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "main": "index.ts",
   "scripts": {
-    "test": "tsc --noEmit && node --import tsx --test **/*.test.ts"
+    "test": "tsc --noEmit && node --import tsx --test 'src/**/*.test.ts'"
   },
   "author": "",
   "license": "MIT",

@@ -4,3 +4,8 @@ export * from "./rulesets/rulesets";
 export * from "./Dictionary";
 export * from "./Repl";
 export * from "./TileSet";
+export * from "./net";
+export { random, seededRandom, randomSeed, withRandom } from "./random";
+export type { Random } from "./random";
+export { now, withClock } from "./clock";
+export type { Clock } from "./clock";

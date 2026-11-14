@@ -3,13 +3,14 @@
   "version": "0.0.1",
   "scripts": {
     "start": "node --import tsx src/index.ts",
-    "test": "tsc --noEmit && echo 'cool' #node --import tsx --test **/*.test.ts"
+    "test": "tsc --noEmit && node --import tsx --test 'src/**/*.test.ts'"
   },
   "author": "",
   "license": "MIT",
   "description": "",
   "dependencies": {
     "@motli/core": "^0.0.1",
+    "werift": "0.25.2",
     "yargs": "^18.0.0"
   },
   "devDependencies": {

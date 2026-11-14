@@ -1,4 +1,4 @@
-import { evaluateEvent, handledEvent } from "./rules/utils";
+import { handledEvent, runCommand } from "./rules/utils";
 import { TypedEventTarget } from "./TypedEventTarget";
 import { State } from "./types";
 
@@ -18,7 +18,12 @@ export class Repl extends TypedEventTarget<ReplEventPayloadMap> {
   }
 
   handleInput = (line: string) => {
-    const args = line.split(" ");
+    // typing the number of an offered choice is the same as typing its input
+    const trimmed = line.trim();
+    const choice = /^\d+$/.test(trimmed)
+      ? this.state.choices?.[parseInt(trimmed, 10) - 1]
+      : undefined;
+    const args = (choice?.input ?? trimmed).split(/\s+/);
     if (args[0].startsWith("/")) {
       this.handleCommand(args[0].substring(1), args.slice(1));
     } else {
@@ -31,7 +36,7 @@ export class Repl extends TypedEventTarget<ReplEventPayloadMap> {
     this.dispatchTypedEvent("command", [cmd, args]);
 
     if (handledEvent(this.state, cmd)) {
-      this.state = evaluateEvent(this.state, cmd, ...args);
+      this.state = runCommand(this.state, cmd, ...args);
     } else {
       this.dispatchTypedEvent("unhandledCommand", [cmd, args]);
     }

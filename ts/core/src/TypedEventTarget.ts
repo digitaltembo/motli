@@ -22,13 +22,14 @@ export class TypedEventTarget<EM extends EventMap> extends EventTarget {
     this.dispatchEvent(new TypedEvent<EM, ET>(eventType, payload));
   };
 
+  /** Listens for events of the type, until the function returned is called */
   addTypedListener = <ET extends keyof EM & string>(
     eventType: ET,
     listener: (payload: EM[ET]) => void,
-  ) => {
-    this.addEventListener(eventType, (e) =>
-      listener((e as TypedEvent<EM, ET>).payload),
-    );
+  ): (() => void) => {
+    const handler = (e: Event) => listener((e as TypedEvent<EM, ET>).payload);
+    this.addEventListener(eventType, handler);
+    return () => this.removeEventListener(eventType, handler);
   };
 
   dispatch = this.dispatchTypedEvent;

@@ -1,39 +1,29 @@
-import { boggle, scrabble } from "@motli/core";
 import { parseArgs } from "./parseArgs";
 import { repl } from "./repl";
+import { netRepl } from "./netRepl";
+import { createGame } from "./games";
 import { loadDictionaryFromFile, loadTilesFromFile } from "./loader";
+import { startNetSession, waitForPlayers } from "./net";
+
 async function main() {
   const args = await parseArgs();
 
-  if (args.game) {
-    switch (args.game) {
-      // hey maybe lets start to play
-      case "boggle":
-        repl(
-          boggle(
-            await loadDictionaryFromFile(args.dictionary),
-            await loadTilesFromFile("bag", args.tiles),
-          ),
-        );
-        break;
-      case "scrabble":
-        repl(
-          scrabble(
-            await loadDictionaryFromFile(args.dictionary),
-            await loadTilesFromFile("bag", args.tiles),
-            true,
-          ),
-        );
-        break;
-
-      // just used for testing whatever I feel like at the time
-      case "test": {
-        const d = await loadDictionaryFromFile(args.dictionary);
-        const t = await loadTilesFromFile("bag", args.tiles);
-        console.log({ d, t });
-      }
-    }
+  // just used for testing whatever I feel like at the time
+  if (args.game === "test") {
+    console.log({
+      dictionary: await loadDictionaryFromFile(args.dictionary),
+      tiles: args.tiles && (await loadTilesFromFile("bag", args.tiles)),
+    });
+    return;
   }
+  if (args.host != null || args.join != null) {
+    netRepl(await waitForPlayers(await startNetSession(args), args));
+    return;
+  }
+  repl(await createGame(args));
 }
 
-main();
+main().catch((e: Error) => {
+  console.error(e.message);
+  process.exit(1);
+});

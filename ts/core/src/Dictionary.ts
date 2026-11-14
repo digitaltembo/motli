@@ -32,7 +32,7 @@ export class ConciseDictionary implements Dictionary {
           foundIndex = minIndex;
           break;
         }
-        const [maxWord, maxIndex] = this.wordAtIndex(min);
+        const [maxWord, maxIndex] = this.wordAtIndex(max);
         if (maxWord === s) {
           foundIndex = maxIndex;
           break;
@@ -62,8 +62,28 @@ export class ConciseDictionary implements Dictionary {
   };
 
   subDictionary = (predicate: (w: Word) => boolean) => {
-    return new ConciseDictionary(this.file, predicate) as Dictionary;
+    const filter = this.filter;
+    return new ConciseDictionary(
+      this.file,
+      filter ? (w) => filter(w) && predicate(w) : predicate,
+    ) as Dictionary;
   };
+
+  *allWords(): Iterable<Word> {
+    const words = this.file.words;
+    for (let i = 0; i < words.length; i++) {
+      if (typeof words[i] !== "string") {
+        continue;
+      }
+      const word: Word = {
+        word: words[i] as string,
+        categories: this.categoriesAtIndex(i + 1),
+      };
+      if (this.filter == null || this.filter(word)) {
+        yield word;
+      }
+    }
+  }
 
   categoryLabel = (cat: WordCategory): Label | null => {
     return cat in this.file.categories ? this.file.categories[cat] : null;
@@ -106,6 +126,10 @@ export class BasicDictionary implements Dictionary {
   contains = (s: string) => {
     return this.words.some((w) => w.word === s);
   };
+
+  *allWords(): Iterable<Word> {
+    yield* this.words;
+  }
 
   subDictionary = (predicate: (w: Word) => boolean) => {
     return new BasicDictionary(this.words.filter(predicate)) as Dictionary;

@@ -4,7 +4,7 @@ import { getTileSet, TileSetIdentifier } from "../utils";
 
 /**
  * Function for making a rule that will, on submit, move tiles from "play areas" to "discard piles" on submit
- * @param getResetMap Function returning map of letterbox id of play areas to the boxes that they should be reset to
+ * @param resetMap  map of tileset id of play areas to the boxes that they should be reset to
  * @returns
  */
 export function reset(
@@ -25,7 +25,7 @@ export function reset(
         }
         let toLetterIdx = 0;
         for (const l of from.tiles) {
-          if (l.empty) {
+          if (!l.empty) {
             if (toLetterIdx > to.tiles.length - 1) {
               throw new Error("Not enough empty tiles to reset");
             }
