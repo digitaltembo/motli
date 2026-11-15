@@ -8,19 +8,23 @@ import {
   Repl,
   scoreOf,
   State,
+  TileSet,
 } from "@motli/core";
-import { t } from "@motli/labels";
+import { t } from "@motli/core";
+import { say } from "../text";
 import { sound } from "../audio/sound";
 import {
   canLift,
   formatCell,
   liftCommand,
+  lineBetween,
   Mode,
   modeOf,
   Pending,
   placementCommand,
   tableau,
   Tableau,
+  tapSelection,
 } from "./model";
 import {
   backspace as backspaceSegments,
@@ -33,6 +37,17 @@ import {
   TileRef,
   typeText,
 } from "./spelling";
+
+/** Every cell of the word search word selected, not just its ends */
+function selectionLine(s: State, selection: TileRef[]): TileRef[] {
+  const [start, end] = selection;
+  const board = start && s.tileSets.find((b) => b.name === start.set);
+  const line =
+    board && end && end.set === start.set
+      ? lineBetween(board, start.index, end.index)
+      : undefined;
+  return line ? line.map((index) => ({ set: start.set, index })) : selection;
+}
 
 export type LogEntry = {
   id: number;
@@ -96,16 +111,25 @@ export type Game = {
    * only be used once
    */
   tap: (set: string, index: number) => void;
-  /** Swiping onto another tile while pressed (boggle) adds it, if it isn't already used */
+  /** Swiping onto another tile while pressed (wordsnake) adds it, if it isn't already used */
   swipe: (set: string, index: number) => void;
   /** Takes a letter (or tile) out of the word being spelled */
   removeSegment: (at: number) => void;
-  /** Word search: pressing on a word's first letter, and releasing on its last */
-  select: (board: string, cell: number, phase: "start" | "end") => void;
+  /**
+   * Word search: pressing on a word's first letter, dragging over the board and releasing
+   * on its last, or tapping its letters one at a time
+   */
+  select: (
+    board: string,
+    cell: number,
+    phase: "start" | "move" | "end",
+  ) => void;
   recall: () => void;
   reveal: () => void;
   toggleHelp: () => void;
   canShuffle: boolean;
+  /** Plays the game again, once it's over: the same settings and players */
+  replay: () => void;
 };
 
 const MAX_LOG = 200;
@@ -118,6 +142,8 @@ let nextId = 1;
 export function useGame(
   initial: State,
   onNewGame: () => void,
+  /** Starts this game afresh, for /replay (online, the session does it) */
+  onReplay: () => void,
   session?: NetSession,
 ): Game {
   const repl = useMemo(() => session ?? new Repl(initial), [session, initial]);
@@ -161,7 +187,14 @@ export function useGame(
     lines: [],
     index: 0,
   });
-  const selectStart = useRef<string | undefined>(undefined);
+  // word search: the cell pressed, and the selection from before it was pressed
+  const selectStart = useRef<{
+    cell: number;
+    before: number[];
+    dragged: boolean;
+    /** While dragged, the ends of the word shown */
+    ends: number[];
+  }>(undefined);
 
   // a new game starts fresh
   useEffect(() => {
@@ -169,14 +202,12 @@ export function useGame(
     setSegments([]);
     setPending([]);
     setSelection([]);
-    setLog([
-      { id: nextId++, kind: "message", text: "Type /help for how to play." },
-    ]);
+    setLog([{ id: nextId++, kind: "message", text: say("log.howToPlay") }]);
     setHandOver(undefined);
     setShowHelp(false);
   }, [initial, session, setSegments, setState]);
 
-  const mode = modeOf(state.game);
+  const mode = modeOf(state);
   const viewer = session
     ? session.me
     : state.players
@@ -207,10 +238,18 @@ export function useGame(
         case "new":
           onNewGame();
           return;
+        case "replay":
+          if (repl.state?.over) {
+            onReplay();
+          } else {
+            addLog({ kind: "error", text: t("invalid.notOver") });
+            sound.play("error");
+          }
+          return;
         default:
           addLog({
             kind: "error",
-            text: `Unknown command /${command}. Try /help.`,
+            text: say("log.unknownCommand", { command }),
           });
           sound.play("error");
       }
@@ -218,7 +257,7 @@ export function useGame(
     return repl instanceof NetSession
       ? repl.addTypedListener("unhandledCommand", onUnhandled)
       : repl.addTypedListener("unhandledCommand", onUnhandled);
-  }, [repl, addLog, onNewGame]);
+  }, [repl, addLog, onNewGame, onReplay]);
 
   /**
    * Shows what a play changed: its messages, sounds and points. Returns whether it was
@@ -298,7 +337,10 @@ export function useGame(
   const run = useCallback(
     (line: string, count = 0): boolean => {
       const before = current();
-      addLog({ kind: "input", text: `> ${line || "(enter)"}` });
+      addLog({
+        kind: "input",
+        text: say("log.typed", { line: line || say("log.typedNothing") }),
+      });
       repl.handleInput(line);
       const s = current();
       if (session && s === before) {
@@ -345,13 +387,16 @@ export function useGame(
         const name = s.players?.[player]?.name ?? "";
         addLog({
           kind: "message",
-          text: `${name} played: ${input || "(pass)"}`,
+          text: say("log.played", {
+            name,
+            input: input || say("log.passed"),
+          }),
         });
       }
       show(s, shown.current, player, input, 0, mine);
     };
     const onLeft = ({ name }: { name: string }) => {
-      error(`${name} left the game.`);
+      error(say("log.left", { name }));
       sync();
     };
     const onClosed = () => error(t("invalid.disconnected"));
@@ -427,8 +472,8 @@ export function useGame(
       }
       return;
     }
-    // an empty line means something in some games (passing, in multiplayer anagrams)
-    if (state.game === "anagrams" && state.players) {
+    // an empty line means something in some games (flipping or passing, in anagrams)
+    if (state.info?.ui.emptyEnter) {
       run("");
     }
   }, [handOver, input, pending, current, run, addLog, state, setSegments]);
@@ -516,7 +561,7 @@ export function useGame(
         );
         return true;
       }
-      // a tile already played: only games that allow taking tiles back (bananagrams)
+      // a tile already played: only games that allow taking tiles back (wordrush)
       const board = s.tileSets.find((set) => set.name === source.board);
       if (!canLift(s) || board == null) {
         return false;
@@ -589,31 +634,95 @@ export function useGame(
     [repl, setSegments],
   );
 
+  /**
+   * Word search: plays the selection right away if it's one of the words still to find,
+   * read either way. Whether it did
+   */
+  const enterFound = useCallback(
+    (board: TileSet, ends: number[]) => {
+      const s = current();
+      const list = s.tileSets.find((t) => t.name === s.info?.ui.findList);
+      const [start, end] = ends;
+      const line = list && end != null && lineBetween(board, start, end);
+      if (!line || handOver) {
+        return false;
+      }
+      const word = line.map((i) => board.tiles[i].values[0] ?? "").join("");
+      const backwards = [...line]
+        .reverse()
+        .map((i) => board.tiles[i].values[0] ?? "")
+        .join("");
+      const found = list.tiles.some(
+        (t) =>
+          t.colors.length === 0 &&
+          (t.values[0] === word || t.values[0] === backwards),
+      );
+      if (!found) {
+        return false;
+      }
+      const command = ends.map((c) => formatCell(board, c)).join(" ");
+      setSegments([]);
+      setSelection([]);
+      remember(command);
+      run(command);
+      return true;
+    },
+    [repl, handOver, run, setSegments],
+  );
+
   const select = useCallback(
-    (boardName: string, cell: number, phase: "start" | "end") => {
+    (boardName: string, cell: number, phase: "start" | "move" | "end") => {
       const board = current().tileSets.find((s) => s.name === boardName);
       if (!board) {
         return;
       }
-      const at = formatCell(board, cell);
+      const show = (cells: number[]) => {
+        setInput(cells.map((c) => formatCell(board, c)).join(" "));
+        setSelection(cells.map((index) => ({ set: boardName, index })));
+      };
       if (phase === "start") {
-        selectStart.current = at;
-        setInput(at);
-        setSelection([{ set: boardName, index: cell }]);
-        sound.play("key");
+        // nothing changes yet: a tap adds to the word, a drag starts a new one
+        const before = selection
+          .filter((ref) => ref.set === boardName)
+          .map((ref) => ref.index);
+        selectStart.current = { cell, before, dragged: false, ends: [] };
         return;
       }
-      if (selectStart.current && selectStart.current !== at) {
-        setInput(`${selectStart.current} ${at}`);
-        setSelection((sel) => [
-          ...sel.slice(0, 1),
-          { set: boardName, index: cell },
-        ]);
-        sound.play("key");
+      const press = selectStart.current;
+      if (!press) {
+        return;
+      }
+      if (phase === "move") {
+        // dragging: the word runs from where it was pressed to the pointer, when in line
+        if (cell === press.cell) {
+          if (press.dragged) {
+            press.ends = [cell];
+            show(press.ends);
+          }
+        } else if (lineBetween(board, press.cell, cell)) {
+          if (!press.dragged) {
+            sound.play("key");
+          }
+          press.dragged = true;
+          press.ends = [press.cell, cell];
+          show(press.ends);
+        }
+        return;
       }
       selectStart.current = undefined;
+      if (press.dragged) {
+        if (!enterFound(board, press.ends)) {
+          sound.play("key");
+        }
+        return;
+      }
+      const next = tapSelection(board, press.before, press.cell);
+      show(next);
+      if (!enterFound(board, next)) {
+        sound.play(next.length > press.before.length ? "key" : "unkey");
+      }
     },
-    [repl, setInput],
+    [repl, setInput, selection, enterFound],
   );
 
   const recall = useCallback(() => {
@@ -633,7 +742,7 @@ export function useGame(
     pending,
     highlight: new Set(
       (mode === "select"
-        ? selection
+        ? selectionLine(current(), selection)
         : segments.flatMap((seg) => (seg.tile ? [seg.tile] : []))
       ).map(refKey),
     ),
@@ -679,5 +788,6 @@ export function useGame(
     reveal: () => setHandOver(undefined),
     toggleHelp: () => setShowHelp((v) => !v),
     canShuffle: handledEvent(state, "shuffle"),
+    replay: () => command("/replay"),
   };
 }

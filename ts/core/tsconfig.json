@@ -6,5 +6,6 @@
     "paths": {
       "@motli/*": ["./ts/*"]
     }
-  }
+  },
+  "include": ["src", "src/**/*.json"]
 }

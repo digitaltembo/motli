@@ -14,6 +14,9 @@ import {
   coordsAt,
   formatPosition,
   fromNd,
+  Line,
+  LINES_2D,
+  LineName,
   NdPosition,
   parsePosition,
   runsFormedBy,
@@ -41,6 +44,51 @@ export const NOTATION_2D: Notation = {
   axisName: (axis) => (axis === 0 ? "across" : "down"),
 };
 
+/** Suffixes marking diagonal positions in 2d notation */
+const DIAGONAL_MARK: Partial<Record<LineName, string>> = {
+  "diagonal-down": "\\",
+  "diagonal-up": "/",
+};
+
+/**
+ * 2d notation for words running along the named lines (the position's axis numbers the
+ * lines, in order): "8h" across from row 8 column h, "h8" down, and for diagonals, the
+ * starting cell followed by "\\" (diagonally down to the right) or "/" (diagonally up to the right)
+ */
+export function notation2d(lines: LineName[]): Notation {
+  const axisOf = (name: LineName) => lines.indexOf(name);
+  return {
+    parse: (notation) => {
+      const mark = /^(\d+[a-z])([\\/])$/.exec(notation);
+      if (mark) {
+        const name = mark[2] === "/" ? "diagonal-up" : "diagonal-down";
+        const p = parsePosition(mark[1]);
+        const axis = axisOf(name);
+        return p && axis >= 0 ? { start: [p.col, p.row], axis } : null;
+      }
+      const p = parsePosition(notation);
+      const axis = p && axisOf(p.direction);
+      return p && axis != null && axis >= 0
+        ? { start: [p.col, p.row], axis }
+        : null;
+    },
+    format: ({ start, axis }) => {
+      const name = lines[axis] ?? "across";
+      const mark = DIAGONAL_MARK[name];
+      const [col, row] = start;
+      return mark
+        ? `${formatPosition({ row, col, direction: "across" })}${mark}`
+        : formatPosition({ row, col, direction: name as "across" | "down" });
+    },
+    axisName: (axis) => (lines[axis] ?? "across").replace("-", " "),
+  };
+}
+
+/** The lines named, as steps along each axis */
+export function namedLines(lines: LineName[]): Line[] {
+  return lines.map((name) => [...LINES_2D[name]]);
+}
+
 export type PlaceWordOpts = {
   /**
    * Validation rules deciding where a word may go when no position is given, run against
@@ -49,7 +97,7 @@ export type PlaceWordOpts = {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   candidateRules: Rule<any, string>[];
-  /** Score candidates scrabble style, offering the best first */
+  /** Score candidates gridwords style, offering the best first */
   scoring: ScoreOpts;
   /**
    * When no position is given and the board is empty, place the word along the first
@@ -60,6 +108,11 @@ export type PlaceWordOpts = {
   maxChoices: number;
   /** How positions are written; defaults to 2d notation */
   notation: Notation;
+  /**
+   * The lines words run along, which positions' axes number; the board's axes by default.
+   * Should match the notation's
+   */
+  lines: Line[];
 };
 
 /**
@@ -73,8 +126,9 @@ function place(
   word: string,
   position: NdPosition,
   notation: Notation,
+  lines?: Line[],
 ): State {
-  const cells = cellsOf(board, position, word.length);
+  const cells = cellsOf(board, position, word.length, lines);
   if (cells == null) {
     return addValidationErrors(s, {
       label: "invalid.offBoard",
@@ -188,10 +242,11 @@ function findCandidates(
     }
   }
   const candidates: Candidate[] = [];
-  for (let axis = 0; axis < shape(board).length; axis++) {
+  const lineCount = opts.lines?.length ?? shape(board).length;
+  for (let axis = 0; axis < lineCount; axis++) {
     for (let index = 0; index < board.tiles.length; index++) {
       const position = { start: coordsAt(board, index), axis };
-      const cells = cellsOf(board, position, word.length);
+      const cells = cellsOf(board, position, word.length, opts.lines);
       if (cells == null || !couldPlace(board, cells, word, handLetters)) {
         continue;
       }
@@ -201,7 +256,15 @@ function findCandidates(
       if (trialHand == null || trialBoard == null) {
         return [];
       }
-      trial = place(trial, trialHand, trialBoard, word, position, notation);
+      trial = place(
+        trial,
+        trialHand,
+        trialBoard,
+        word,
+        position,
+        notation,
+        opts.lines,
+      );
       for (const rule of opts.candidateRules ?? []) {
         if (trial.invalidities.length > 0) {
           break;
@@ -217,7 +280,7 @@ function findCandidates(
         ...(opts.scoring
           ? scorePlacement(trialBoard, placed, opts.scoring)
           : {
-              words: runsFormedBy(trialBoard, placed).map((r) =>
+              words: runsFormedBy(trialBoard, placed, opts.lines).map((r) =>
                 spell(trialBoard, r),
               ),
             }),
@@ -280,13 +343,21 @@ export function placeWord(
         if (position == null) {
           return addValidationErrors(s, { label: "invalid.placementFormat" });
         }
-        return place(s, hand, board, word, position, notation);
+        return place(s, hand, board, word, position, notation, opts.lines);
       }
 
       if (opts.centerFirstAt != null && board.filledCount === 0) {
         const start = coordsAt(board, opts.centerFirstAt);
         start[0] = Math.max(0, start[0] - Math.floor((word.length - 1) / 2));
-        return place(s, hand, board, word, { start, axis: 0 }, notation);
+        return place(
+          s,
+          hand,
+          board,
+          word,
+          { start, axis: 0 },
+          notation,
+          opts.lines,
+        );
       }
 
       const candidates = findCandidates(
@@ -305,7 +376,7 @@ export function placeWord(
       if (candidates.length === 1) {
         const [only] = candidates;
         return addMessages(
-          place(s, hand, board, word, only.position, notation),
+          place(s, hand, board, word, only.position, notation, opts.lines),
           {
             key: "message.placedAt",
             opts: { word, position: notation.format(only.position) },

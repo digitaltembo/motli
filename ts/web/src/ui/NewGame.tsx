@@ -1,7 +1,21 @@
 import { useState } from "react";
-import { GameOptions, GAMES, NETWORK_GAMES } from "../game/setup";
+import type { OptionSpec } from "@motli/core";
+import {
+  canHost,
+  gameById,
+  GameOptions,
+  GAMES,
+  settingsFor,
+} from "../game/setup";
+import {
+  customGame,
+  deleteCustomGame,
+  sourceFor,
+  useCustomGames,
+} from "../game/custom";
 import { DEFAULT_ICE, IceOpts } from "../net/webrtc";
 import { readStored, store } from "./storage";
+import { say } from "../text";
 
 /** Where the game is played: on this screen, or online with each player at their own */
 export type Where = "here" | "host" | "join";
@@ -16,11 +30,15 @@ export type OnlineRequest =
     }
   | { where: "join"; code: string; name: string; ice: IceOpts };
 
+/** A game to open in the editor: its YAML, and the custom game it is (if it's one) */
+export type EditRequest = { text: string; editing?: string };
+
 /** Picks a game and its settings */
 export function NewGame({
   options,
   onStart,
   onOnline,
+  onEdit,
   onCancel,
   error,
   busy,
@@ -28,6 +46,8 @@ export function NewGame({
   options: GameOptions;
   onStart: (o: GameOptions) => void;
   onOnline: (request: OnlineRequest) => void;
+  /** Opens the editor, with the choices made so far to come back to */
+  onEdit: (request: EditRequest, choices: GameOptions) => void;
   onCancel?: () => void;
   error?: string;
   /** Set while an online game is being set up */
@@ -44,19 +64,30 @@ export function NewGame({
     readStored("motli.ice", DEFAULT_ICE),
   );
   const online = where !== "here";
-  const games =
-    where === "host"
-      ? GAMES.filter((g) => NETWORK_GAMES.includes(g.id))
-      : GAMES;
+  // deleting asks again first
+  const [deleting, setDeleting] = useState<string>();
+  const custom = useCustomGames().map((g) => g.definition);
+  const hostable = (list: typeof GAMES) =>
+    where === "host" ? list.filter((g) => canHost(g.id)) : list;
   const [names, setNames] = useState(options.players.join(", "));
   // hosting needs a game that can be played online
   const game =
-    where === "host" && !NETWORK_GAMES.includes(opts.game)
-      ? "scrabble"
+    !gameById(opts.game) || (where === "host" && !canHost(opts.game))
+      ? "gridwords"
       : opts.game;
-  const info = GAMES.find((g) => g.id === game);
+  const info = gameById(game);
+  const turns = info?.turns.order === "rotate" && info.players.max > 1;
+  const maxSeats = Math.min(info?.players.max ?? 8, 8);
   const set = (patch: Partial<GameOptions>) =>
     setOpts((o) => ({ ...o, ...patch }));
+  const setSetting = (name: string, value: number | boolean | string) =>
+    setOpts((o) => ({
+      ...o,
+      settings: {
+        ...o.settings,
+        [game]: { ...o.settings[game], [name]: value },
+      },
+    }));
   const num = (value: string, fallback?: number) => {
     const n = parseInt(value, 10);
     return Number.isFinite(n) ? n : fallback;
@@ -66,7 +97,7 @@ export function NewGame({
     <div className="overlay">
       <form
         className="card new-game"
-        aria-label="New game"
+        aria-label={say("newGame.title")}
         onSubmit={(e) => {
           e.preventDefault();
           store("motli.where", where);
@@ -77,14 +108,14 @@ export function NewGame({
               ...ice,
               turn: ice.turn && { ...ice.turn, credential: undefined },
             });
-            const playerName = name.trim() || "player";
+            const playerName = name.trim() || say("newGame.defaultName");
             onOnline(
               where === "host"
                 ? {
                     where,
                     options: { ...opts, game, players: [] },
+                    players: Math.min(seats, maxSeats),
                     name: playerName,
-                    players: seats,
                     ice,
                   }
                 : { where, code, name: playerName, ice },
@@ -93,7 +124,8 @@ export function NewGame({
           }
           onStart({
             ...opts,
-            players: info?.turns
+            game,
+            players: turns
               ? names
                   .split(",")
                   .map((n) => n.trim())
@@ -102,13 +134,17 @@ export function NewGame({
           });
         }}
       >
-        <h2>New game</h2>
-        <div className="segmented where" role="group" aria-label="Where">
+        <h2>{say("newGame.title")}</h2>
+        <div
+          className="segmented where"
+          role="group"
+          aria-label={say("newGame.where")}
+        >
           {(
             [
-              ["here", "On this screen"],
-              ["host", "Host online"],
-              ["join", "Join online"],
+              ["here", say("newGame.here")],
+              ["host", say("newGame.host")],
+              ["join", say("newGame.join")],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -125,10 +161,8 @@ export function NewGame({
           <div className="fields">
             <NameField name={name} setName={setName} />
             <label>
-              Invite code{" "}
-              <span className="hint">
-                from the host: motli:…, from a browser or a terminal
-              </span>
+              {say("newGame.inviteCode")}{" "}
+              <span className="hint">{say("newGame.inviteCodeHint")}</span>
               <textarea
                 id="invite-code"
                 className="code"
@@ -143,114 +177,140 @@ export function NewGame({
           </div>
         ) : (
           <>
-            <div className="game-grid" role="radiogroup" aria-label="Game">
-              {games.map((g) => (
-                <label
+            <div
+              className="game-grid"
+              role="radiogroup"
+              aria-label={say("newGame.games")}
+            >
+              {hostable(GAMES).map((g) => (
+                <GameChoice
                   key={g.id}
-                  className={`game-choice ${game === g.id ? "chosen" : ""}`}
-                >
-                  <input
-                    type="radio"
-                    name="game"
-                    id={`game-${g.id}`}
-                    value={g.id}
-                    checked={game === g.id}
-                    onChange={() => set({ game: g.id, size: undefined })}
-                  />
-                  {g.name}
-                </label>
+                  id={g.id}
+                  name={g.name}
+                  chosen={game === g.id}
+                  onChoose={() => set({ game: g.id })}
+                />
               ))}
             </div>
+            {hostable(custom).length > 0 && (
+              <>
+                <p className="eyebrow">{say("newGame.yourGames")}</p>
+                <div
+                  className="game-grid"
+                  role="radiogroup"
+                  aria-label={say("newGame.yourGames")}
+                >
+                  {hostable(custom).map((g) => (
+                    <GameChoice
+                      key={g.id}
+                      id={g.id}
+                      name={g.name}
+                      chosen={game === g.id}
+                      onChoose={() => set({ game: g.id })}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="game-tools">
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => onEdit(sourceFor(game), { ...opts, game })}
+              >
+                {say(customGame(game) ? "newGame.edit" : "newGame.copy")}
+              </button>
+              {customGame(game) && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    if (deleting === game) {
+                      deleteCustomGame(game);
+                      set({ game: "gridwords" });
+                      setDeleting(undefined);
+                    } else {
+                      setDeleting(game);
+                    }
+                  }}
+                  onBlur={() => setDeleting(undefined)}
+                >
+                  {deleting === game
+                    ? say("newGame.confirmDelete", { game: info?.name })
+                    : say("newGame.delete")}
+                </button>
+              )}
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => onEdit(sourceFor(""), { ...opts, game })}
+              >
+                {say("newGame.newFile")}
+              </button>
+              <label className="text-button">
+                {say("newGame.openFile")}
+                <input
+                  type="file"
+                  accept=".yaml,.yml,text/yaml"
+                  className="visually-hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    void file
+                      ?.text()
+                      .then((text) => onEdit({ text }, { ...opts, game }));
+                  }}
+                />
+              </label>
+            </div>
+            {info && <p className="game-description">{info.description}</p>}
             <div className="fields">
               {where === "host" && (
                 <>
                   <NameField name={name} setName={setName} />
                   <label>
-                    Players <span className="hint">you included</span>
+                    {say("newGame.seats")}{" "}
+                    <span className="hint">{say("newGame.seatsHint")}</span>
                     <input
                       id="seats"
                       type="number"
                       min={2}
-                      max={8}
-                      value={seats}
+                      max={maxSeats}
+                      value={Math.min(seats, maxSeats)}
                       onChange={(e) =>
                         setSeats(
-                          Math.max(2, Math.min(8, num(e.target.value, 2)!)),
+                          Math.max(
+                            2,
+                            Math.min(maxSeats, num(e.target.value, 2)!),
+                          ),
                         )
                       }
                     />
                   </label>
                 </>
               )}
-              {info?.turns && !online && (
+              {turns && !online && (
                 <label>
-                  Players{" "}
-                  <span className="hint">
-                    names, comma-separated, to take turns on this screen
-                  </span>
+                  {say("newGame.players")}{" "}
+                  <span className="hint">{say("newGame.playersHint")}</span>
                   <input
                     id="players"
                     value={names}
-                    placeholder="just me"
+                    placeholder={say("newGame.playersPlaceholder")}
                     onChange={(e) => setNames(e.target.value)}
                   />
                 </label>
               )}
-              {game === "wordle" && (
-                <label>
-                  Word length
-                  <input
-                    id="length"
-                    type="number"
-                    min={3}
-                    max={8}
-                    value={opts.length}
-                    onChange={(e) => set({ length: num(e.target.value, 5)! })}
+              {info &&
+                Object.entries(info.options).map(([name, spec]) => (
+                  <OptionField
+                    key={`${game}-${name}`}
+                    name={name}
+                    spec={spec}
+                    value={settingsFor(opts, info)[name]}
+                    onChange={(v) => setSetting(name, v)}
                   />
-                </label>
-              )}
-              {game === "boggle" && (
-                <label>
-                  Time limit <span className="hint">seconds, 0 for none</span>
-                  <input
-                    id="time"
-                    type="number"
-                    min={0}
-                    value={opts.time}
-                    onChange={(e) => set({ time: num(e.target.value, 180)! })}
-                  />
-                </label>
-              )}
-              {game === "nd-scrabble" && (
-                <label>
-                  Dimensions
-                  <input
-                    id="dimensions"
-                    type="number"
-                    min={2}
-                    max={4}
-                    value={opts.dimensions}
-                    onChange={(e) =>
-                      set({ dimensions: num(e.target.value, 3)! })
-                    }
-                  />
-                </label>
-              )}
-              {["boggle", "word-search", "nd-scrabble"].includes(game) && (
-                <label>
-                  Board size
-                  <input
-                    id="size"
-                    type="number"
-                    min={3}
-                    max={game === "nd-scrabble" ? 9 : 16}
-                    step={game === "nd-scrabble" ? 2 : 1}
-                    placeholder="default"
-                    value={opts.size ?? ""}
-                    onChange={(e) => set({ size: num(e.target.value) })}
-                  />
-                </label>
-              )}
+                ))}
               {where === "host" && <IceFields ice={ice} setIce={setIce} />}
             </div>
           </>
@@ -259,7 +319,7 @@ export function NewGame({
         <div className="form-actions">
           {onCancel && (
             <button type="button" className="text-button" onClick={onCancel}>
-              Back to game
+              {say("newGame.back")}
             </button>
           )}
           <button
@@ -268,17 +328,125 @@ export function NewGame({
             autoFocus
             disabled={busy}
           >
-            {busy
-              ? "Connecting…"
-              : where === "host"
-                ? "Invite players"
-                : where === "join"
-                  ? "Join"
-                  : "Deal"}
+            {say(
+              busy
+                ? "newGame.connecting"
+                : where === "host"
+                  ? "newGame.invite"
+                  : where === "join"
+                    ? "newGame.joinButton"
+                    : "newGame.deal",
+            )}
           </button>
         </div>
       </form>
     </div>
+  );
+}
+
+/** A field for one of a game's options, as its definition describes it */
+function OptionField({
+  name,
+  spec,
+  value,
+  onChange,
+}: {
+  name: string;
+  spec: OptionSpec;
+  value: number | boolean | string;
+  onChange: (v: number | boolean | string) => void;
+}) {
+  const id = `option-${name}`;
+  const hint = spec.description && spec.description !== spec.label && (
+    <span className="hint">{spec.description}</span>
+  );
+  if (spec.choices) {
+    return (
+      <label>
+        {spec.label} {hint}
+        <select
+          id={id}
+          value={`${value}`}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          {spec.choices.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  if (typeof spec.default === "boolean") {
+    return (
+      <label className="checkbox">
+        <input
+          id={id}
+          type="checkbox"
+          checked={value === true}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        {spec.label} {hint}
+      </label>
+    );
+  }
+  if (typeof spec.default === "number") {
+    return (
+      <label>
+        {spec.label} {hint}
+        <input
+          id={id}
+          type="number"
+          min={spec.min}
+          max={spec.max}
+          step={spec.step}
+          value={`${value}`}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            if (e.target.value !== "" && Number.isFinite(n)) {
+              onChange(n);
+            }
+          }}
+        />
+      </label>
+    );
+  }
+  return (
+    <label>
+      {spec.label} {hint}
+      <input
+        id={id}
+        value={`${value}`}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
+  );
+}
+
+function GameChoice({
+  id,
+  name,
+  chosen,
+  onChoose,
+}: {
+  id: string;
+  name: string;
+  chosen: boolean;
+  onChoose: () => void;
+}) {
+  return (
+    <label className={`game-choice ${chosen ? "chosen" : ""}`}>
+      <input
+        type="radio"
+        name="game"
+        id={`game-${id}`}
+        value={id}
+        checked={chosen}
+        onChange={onChoose}
+      />
+      {name}
+    </label>
   );
 }
 
@@ -291,12 +459,12 @@ function NameField({
 }) {
   return (
     <label>
-      Your name
+      {say("newGame.name")}
       <input
         id="name"
         value={name}
         maxLength={32}
-        placeholder="player"
+        placeholder={say("newGame.defaultName")}
         onChange={(e) => setName(e.target.value)}
       />
     </label>
@@ -321,12 +489,9 @@ function IceFields({
   };
   return (
     <details className="ice">
-      <summary>Connection settings</summary>
+      <summary>{say("ice.title")}</summary>
       <label>
-        STUN servers{" "}
-        <span className="hint">
-          comma-separated; empty for players on the same network
-        </span>
+        {say("ice.stun")} <span className="hint">{say("ice.stunHint")}</span>
         <input
           id="stun"
           value={ice.stun.join(", ")}
@@ -343,10 +508,7 @@ function IceFields({
         />
       </label>
       <label>
-        TURN server{" "}
-        <span className="hint">
-          turn:host:port, if you can&apos;t connect otherwise
-        </span>
+        {say("ice.turn")} <span className="hint">{say("ice.turnHint")}</span>
         <input
           id="turn"
           value={turn.urls}
@@ -357,7 +519,7 @@ function IceFields({
       {ice.turn && (
         <div className="pair">
           <label>
-            TURN username
+            {say("ice.turnUsername")}
             <input
               id="turn-username"
               value={turn.username ?? ""}
@@ -366,7 +528,7 @@ function IceFields({
             />
           </label>
           <label>
-            TURN credential
+            {say("ice.turnCredential")}
             <input
               id="turn-credential"
               type="password"

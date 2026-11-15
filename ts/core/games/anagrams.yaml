@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=./game.schema.json
+# Flip tiles and claim words, or steal them by rearranging
+schema: 1
+id: anagrams
+name: AnaGrams
+description: Flip tiles into a pool and claim words from them, or steal words by rearranging them with more tiles.
+
+players:
+  min: 1
+  max: 6
+
+table:
+  bag:
+    shuffle: true
+    title: face down
+  pool:
+
+turns:
+  order: rotate
+  start:
+    flip:
+
+turn:
+  play:
+    make:
+      anagram:
+        steal: true
+    check:
+      min-length:
+        length: 4
+      real-words:
+    score:
+      tiles-owned:
+  instead:
+    pass:
+
+anytime:
+  flip:
+  end:
+
+end:
+  idle-turns:
+    rounds: 1
+    when: bag-empty

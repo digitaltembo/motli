@@ -12,8 +12,13 @@ export type VolumeCell = {
 
 export type VolumeLayout = {
   cells: VolumeCell[];
-  /** Cells per axis (x, y, z); a fourth axis repeats the cube along x */
+  /** Cells per axis (x, y, z) shown; a fourth axis repeats the cube along x */
   sizes: number[];
+  /**
+   * The coordinates of the first cell shown: zero, unless the board is cropped (wordrush'
+   * grids), which shows only the part around its tiles
+   */
+  origin: number[];
   /** Radius of a sphere holding everything, so the camera can frame any rotation */
   radius: number;
   /** Where the edge labels go: per axis, a label position for each coordinate */
@@ -29,8 +34,38 @@ export function isVolume(board: TileSet) {
  * Lays out a board of 3 dimensions as a cube of cells: x across, y down (as rows are), and
  * z into the screen. A fourth dimension places further cubes side by side along x
  */
+/** Cells around the tiles of a cropped board, to build on */
+const MARGIN = 2;
+/** The fewest cells a cropped board shows along each axis */
+const MIN_CROPPED = 5;
+
 export function volumeLayout(board: TileSet): VolumeLayout {
-  const sizes = shape(board);
+  const full = shape(board);
+  const origin = full.map(() => 0);
+  let sizes = full;
+  if (board.display?.crop) {
+    const filled = board.tiles.flatMap((tile, i) =>
+      tile.empty ? [] : [coordsAt(board, i)],
+    );
+    sizes = full.map((size, axis) => {
+      const values = filled.map((c) => c[axis]);
+      const mid = Math.floor(size / 2);
+      let lo = Math.max(
+        0,
+        (values.length ? Math.min(...values) : mid) - MARGIN,
+      );
+      let hi = Math.min(
+        size - 1,
+        (values.length ? Math.max(...values) : mid) + MARGIN,
+      );
+      while (hi - lo + 1 < Math.min(MIN_CROPPED, size)) {
+        if (lo > 0) lo--;
+        if (hi - lo + 1 < Math.min(MIN_CROPPED, size) && hi < size - 1) hi++;
+      }
+      origin[axis] = lo;
+      return hi - lo + 1;
+    });
+  }
   const [w, h, d] = sizes;
   const blocks = sizes[3] ?? 1;
   const blockWidth = w * SPACING + SPACING;
@@ -39,15 +74,22 @@ export function volumeLayout(board: TileSet): VolumeLayout {
     ((h - 1) * SPACING) / 2,
     ((d - 1) * SPACING) / 2,
   );
+  // positions are from the first cell shown
   const at = (c: number[]) =>
     new Vector3(
       c[0] * SPACING + (c[3] ?? 0) * blockWidth - offset.x,
       offset.y - c[1] * SPACING,
       offset.z - c[2] * SPACING,
     );
-  const cells = board.tiles.map((_, index) => {
+  const shown = (coords: number[]) =>
+    coords.every(
+      (c, axis) => c >= origin[axis] && c < origin[axis] + sizes[axis],
+    );
+  const cells = board.tiles.flatMap((_, index) => {
     const coords = coordsAt(board, index);
-    return { index, coords, position: at(coords) };
+    return shown(coords)
+      ? [{ index, coords, position: at(coords.map((c, i) => c - origin[i])) }]
+      : [];
   });
 
   // numbers along three edges of the (first) cube, one cell outside it
@@ -59,7 +101,7 @@ export function volumeLayout(board: TileSet): VolumeLayout {
       c[axis] = i;
       if (axis === 1) c[2] = -1;
       if (axis === 2) c[1] = h;
-      labels.push({ text: `${i + 1}`, position: at(c) });
+      labels.push({ text: `${i + origin[axis] + 1}`, position: at(c) });
     }
     return { axis, labels };
   };
@@ -71,7 +113,7 @@ export function volumeLayout(board: TileSet): VolumeLayout {
       ...axes.flatMap((a) => a.labels.map((l) => l.position.length())),
     ) +
     SPACING * 0.9;
-  return { cells, sizes, radius, axes };
+  return { cells, sizes, origin, radius, axes };
 }
 
 /**

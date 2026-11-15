@@ -1,0 +1,15 @@
+{
+  "testGame": "The test game is only available in the cli",
+  "needsTerminal": "The TUI needs an interactive terminal. To pipe input in, use the cli instead (npm run cli).",
+  "howToPlay": "Type /help for how to play.",
+  "replayed": "Playing again, with the same settings and players.",
+  "typed": "> {line}",
+  "typedNothing": "(enter)",
+  "title": " motli · {game}",
+  "titleClock": " · {clock}",
+  "untitled": "game",
+  "scroll": "PgUp/PgDn",
+  "hints": "/help · PgUp/PgDn scroll · ↑/↓ history · Ctrl-C quit",
+  "hintsShort": "/help · PgUp/PgDn · Ctrl-C quit",
+  "hintsShortest": "/help"
+}

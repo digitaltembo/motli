@@ -14,12 +14,13 @@ import {
   createGame,
   DEFAULT_OPTIONS,
   GameOptions,
+  storedOptions,
   loadCorpus,
 } from "./game/setup";
 import { useGame } from "./game/useGame";
 import { FlatTable } from "./flat/FlatTable";
 import { CommandBar, HandOver, HelpPanel, SidePanel, TopBar } from "./ui/Hud";
-import { NewGame, OnlineRequest } from "./ui/NewGame";
+import { EditRequest, NewGame, OnlineRequest } from "./ui/NewGame";
 import { Lobby, LobbyState } from "./ui/Lobby";
 import { host, join } from "./net/online";
 import { ViewControls } from "./ui/ViewControls";
@@ -28,20 +29,24 @@ import { isVolumeBoard } from "./game/layout";
 import { Skin } from "./ui/skins";
 import { applyPalette } from "./ui/palette";
 import { readStored, store } from "./ui/storage";
+import { say } from "./text";
 
-// three.js is only loaded for the 3D theme
+// three.js is only loaded for the 3D theme, and the editor (with its schema validator) when opened
 const Table3D = lazy(() => import("./three/Table3D"));
+const GameEditor = lazy(() => import("./editor/GameEditor"));
 
 export function App() {
   const [corpus, setCorpus] = useState<Corpus>();
   const [error, setError] = useState<string>();
   const [options, setOptions] = useState<GameOptions>(() =>
-    readStored("motli.options", DEFAULT_OPTIONS),
+    storedOptions(readStored("motli.options", DEFAULT_OPTIONS)),
   );
   const [skin, setSkin] = useState<Skin>(() =>
     readStored("motli.skin", "tabletop"),
   );
   const [state, setState] = useState<State>();
+  // the settings of the game on this computer being played, for /replay
+  const [played, setPlayed] = useState<GameOptions>();
   const [choosing, setChoosing] = useState(true);
   // each game dealt gets a new id, so play starts afresh
   const [gameId, setGameId] = useState(0);
@@ -49,6 +54,8 @@ export function App() {
   const [session, setSession] = useState<NetSession>();
   const [lobby, setLobby] = useState<LobbyState>();
   const [connecting, setConnecting] = useState(false);
+  // the game file being edited, if any
+  const [editing, setEditing] = useState<EditRequest>();
   const lobbyRef = useRef(lobby);
   lobbyRef.current = lobby;
   const sessionRef = useRef(session);
@@ -88,6 +95,7 @@ export function App() {
       const game = createGame(corpus, opts);
       leave();
       setState(game);
+      setPlayed(opts);
       setGameId((n) => n + 1);
       setOptions(opts);
       store("motli.options", opts);
@@ -110,6 +118,13 @@ export function App() {
         setState(game);
         setGameId((n) => n + 1);
         setChoosing(false);
+        // replays start the game again, for everyone
+        s.addTypedListener("start", (again) => {
+          if (sessionRef.current === s) {
+            setState(again);
+            setGameId((n) => n + 1);
+          }
+        });
       },
       (e: Error) => isCurrent() && setError(e.message),
     );
@@ -173,7 +188,7 @@ export function App() {
     return <div className="splash">{error}</div>;
   }
   if (!corpus) {
-    return <div className="splash">Shaking the tile bag…</div>;
+    return <div className="splash">{say("app.loading")}</div>;
   }
   return (
     <>
@@ -185,10 +200,28 @@ export function App() {
           skin={skin}
           setSkin={setSkin}
           onNewGame={() => setChoosing(true)}
-          paused={choosing || lobby != null}
+          onReplay={() => played && start(played)}
+          paused={choosing || lobby != null || editing != null}
         />
       )}
-      {lobby ? (
+      {editing ? (
+        <Suspense
+          fallback={<div className="overlay">{say("app.openingEditor")}</div>}
+        >
+          <GameEditor
+            initial={editing}
+            corpus={corpus}
+            onClose={() => setEditing(undefined)}
+            onUse={(id) => {
+              const next = { ...options, game: id };
+              setOptions(next);
+              store("motli.options", next);
+              setEditing(undefined);
+              setChoosing(true);
+            }}
+          />
+        </Suspense>
+      ) : lobby ? (
         <Lobby
           lobby={lobby}
           error={error}
@@ -203,6 +236,10 @@ export function App() {
             options={options}
             onStart={start}
             onOnline={(r) => void goOnline(r)}
+            onEdit={(request, choices) => {
+              setOptions(choices);
+              setEditing(request);
+            }}
             onCancel={state ? () => setChoosing(false) : undefined}
             error={error}
             busy={connecting}
@@ -219,6 +256,7 @@ function Playing({
   skin,
   setSkin,
   onNewGame,
+  onReplay,
   paused,
 }: {
   initial: State;
@@ -226,9 +264,10 @@ function Playing({
   skin: Skin;
   setSkin: (s: Skin) => void;
   onNewGame: () => void;
+  onReplay: () => void;
   paused: boolean;
 }) {
-  const game = useGame(initial, onNewGame, session);
+  const game = useGame(initial, onNewGame, onReplay, session);
   // boards of 3+ dimensions: flat slices, or a volume that can be turned (remembered)
   const [view, setViewState] = useState<VolumeView>(() => ({
     mode: readStored<{ mode: VolumeView["mode"] }>("motli.view", { mode: "3d" })
@@ -274,6 +313,11 @@ function Playing({
         case "ArrowDown":
           game.history(1);
           break;
+        case "`":
+          if (game.canShuffle) {
+            game.command("/shuffle");
+          }
+          break;
         default:
           if (e.key.length === 1) {
             game.type(e.key);
@@ -297,7 +341,7 @@ function Playing({
         <div className="table-area">
           {skin === "tabletop" ? (
             <Suspense
-              fallback={<div className="splash">Setting the table…</div>}
+              fallback={<div className="splash">{say("app.settingTable")}</div>}
             >
               <Table3D game={game} view={view} />
             </Suspense>

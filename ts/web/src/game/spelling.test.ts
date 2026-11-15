@@ -1,5 +1,11 @@
 import test, { suite, TestContext } from "node:test";
-import { BasicDictionary, boggle, Tile, TileSet, wordle } from "@motli/core";
+import {
+  BasicDictionary,
+  wordSnake,
+  Tile,
+  TileSet,
+  wordGuess,
+} from "@motli/core";
 import {
   backspace,
   inputOf,
@@ -13,9 +19,9 @@ const dict = new BasicDictionary(
   ["cat", "quit", "tea"].map((word) => ({ word })),
 );
 
-/** A boggle game with a known grid, read row by row ("Q" is a "qu" tile) */
-function newBoggle(rows: string[]) {
-  const s = boggle(
+/** A wordsnake game with a known grid, read row by row ("Q" is a "qu" tile) */
+function newWordSnake(rows: string[]) {
+  const s = wordSnake(
     dict,
     new TileSet(
       "bag",
@@ -35,8 +41,8 @@ const tiles = (segments: Segment[]) =>
   segments.map((seg) => (seg.tile ? seg.tile.index : null));
 
 suite("spelling with tiles", () => {
-  test("in boggle, tapping a tile adds it, and tapping it again takes it out", (t: TestContext) => {
-    const { s } = newBoggle(["cat", "eat", "xyz"]);
+  test("in wordsnake, tapping a tile adds it, and tapping it again takes it out", (t: TestContext) => {
+    const { s } = newWordSnake(["cat", "eat", "xyz"]);
     let word: Segment[] = [];
     for (const index of [0, 1, 2]) {
       word = tapTile(s, word, { set: "board", index });
@@ -50,8 +56,8 @@ suite("spelling with tiles", () => {
     t.assert.strictEqual(inputOf(word), "t");
   });
 
-  test("in boggle, typed letters mark tiles, next to the last one where possible", (t: TestContext) => {
-    const { s, board } = newBoggle(["tax", "xxx", "xat"]);
+  test("in wordsnake, typed letters mark tiles, next to the last one where possible", (t: TestContext) => {
+    const { s, board } = newWordSnake(["tax", "xxx", "xat"]);
     // the "a" next to the first "t", not the other one
     const word = typeText(s, [board], [], "tat");
     t.assert.strictEqual(inputOf(word), "tat");
@@ -70,9 +76,9 @@ suite("spelling with tiles", () => {
     ]);
   });
 
-  test("in boggle, typing finds a path through adjacent tiles for the whole word", (t: TestContext) => {
+  test("in wordsnake, typing finds a path through adjacent tiles for the whole word", (t: TestContext) => {
     // the first "a" next to the "h" is a dead end: the "t" is only next to the other one
-    const { s, board } = newBoggle(["xxa", "xhx", "xat"]);
+    const { s, board } = newWordSnake(["xxa", "xhx", "xat"]);
     const word = typeText(s, [board], [], "hat");
     t.assert.deepStrictEqual(tiles(word), [4, 7, 8]);
     // a tapped tile stays where it was tapped
@@ -84,7 +90,7 @@ suite("spelling with tiles", () => {
   });
 
   test("a qu tile is typed as two letters, and deleted one at a time", (t: TestContext) => {
-    const { s, board } = newBoggle(["Qit", "xxx", "xxx"]);
+    const { s, board } = newWordSnake(["Qit", "xxx", "xxx"]);
     let word = typeText(s, [board], [], "quit");
     t.assert.deepStrictEqual(
       word.map((seg) => seg.text),
@@ -98,8 +104,8 @@ suite("spelling with tiles", () => {
     t.assert.deepStrictEqual(backspace(word), []);
   });
 
-  test("in wordle, keys can be used again, so tapping twice types twice", (t: TestContext) => {
-    const s = wordle(dict, { answer: "tea", length: 3 });
+  test("in wordguess, keys can be used again, so tapping twice types twice", (t: TestContext) => {
+    const s = wordGuess(dict, { answer: "tea", length: 3 });
     const e = s.tileSets
       .find((set) => set.name === "keyboard")!
       .tiles.findIndex((tile) => tile.values[0] === "e");

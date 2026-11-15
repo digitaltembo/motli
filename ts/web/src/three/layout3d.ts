@@ -4,6 +4,7 @@ import { Tone, toneOf } from "../ui/palette";
 import { gridLayout, isGridRack, rackTiles } from "../game/layout";
 import { canLift } from "../game/model";
 import { DragSource, Game } from "../game/useGame";
+import { say } from "../text";
 
 /** The size of a cell; tiles are a little smaller */
 export const U = 1;
@@ -83,9 +84,7 @@ export function layoutScene(
     bounds: { x0: 0, x1: 0, z0: 0, z1: 0 },
   };
   const lifting = canLift(state);
-  const scored = ["scrabble", "nd-scrabble", "anagrams"].includes(
-    state.game ?? "",
-  );
+  const scored = state.info?.ui.tileScores ?? false;
   let z = 0;
   const pendingAt = new Map(pending.map((p) => [`${p.board}:${p.cell}`, p]));
 
@@ -204,7 +203,9 @@ export function layoutScene(
       sets.reduce((n, s) => n + s.tiles.length * small + 0.5, 0) - 0.5;
     let x = -width / 2 + small / 2;
     if (owner != null) {
-      const name = state.players?.[owner]?.name ?? `player ${owner + 1}`;
+      const name =
+        state.players?.[owner]?.name ??
+        say("table.player", { number: owner + 1 });
       scene.labels.push({
         key: `owner:${owner}`,
         text: name,
@@ -246,14 +247,16 @@ export function layoutScene(
       has: (index: number) => highlight.has(`${set.name}:${index}`),
     };
     const role: Tile3D["role"] =
-      mode === "place" ? "drag" : state.game === "boggle" ? "swipe" : "tap";
+      mode === "place" ? "drag" : state.info?.ui.trace ? "swipe" : "tap";
     const isSelected = (index: number) =>
       selected?.kind === "rack" &&
       selected.set === set.name &&
       selected.index === index;
     if (isGridRack(set)) {
-      const cols = set.width;
-      const rows = Math.ceil(set.tiles.length / cols);
+      // laid out like a board: a cube as slices side by side
+      const layout = gridLayout(set);
+      const { cols, rows } = layout;
+      const at = new Map(layout.cells.map((c) => [c.index, c]));
       const big = table.boards.length ? 0.9 : 1.25;
       const x0 = (-cols * big) / 2 + big / 2;
       scene.slabs.push({
@@ -268,8 +271,8 @@ export function layoutScene(
         scene.tiles.push({
           id: tile.id,
           tile,
-          x: x0 + (index % cols) * big,
-          z: z + Math.floor(index / cols) * big,
+          x: x0 + at.get(index)!.x * big,
+          z: z + at.get(index)!.y * big,
           scale: big * 0.95,
           role,
           source: { kind: "rack", set: set.name, index },
@@ -282,7 +285,7 @@ export function layoutScene(
       z += rows * big + 1;
     } else {
       const tiles = rackTiles(set, hidden);
-      // long hands (bananagrams) wrap onto more rows
+      // long hands (wordrush) wrap onto more rows
       const perRow = Math.min(11, Math.max(set.dimensions[0] ?? 0, 7));
       const rows = Math.max(1, Math.ceil(tiles.length / perRow));
       const step = 1.08 * U;

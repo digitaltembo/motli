@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=./game.schema.json
+# Crossing words on a board of bonus squares
+schema: 1
+id: gridwords
+name: GridWords
+description: Make crossing words on a board of bonus squares, from a rack of seven tiles. Words can also run diagonally, and the board can have more dimensions, making a cube (or more) where words run along any axis.
+
+players:
+  min: 1
+  max: 4
+
+options:
+  layout:
+    label: Bonus squares
+    description: Where the bonus squares are
+    choices: [standard, alternate, diamond, none]
+    default: standard
+  dimensions:
+    label: Dimensions
+    description: 2 for a flat board, 3 for a cube, and so on
+    default: 2
+    min: 2
+    max: 6
+  size:
+    label: Size
+    description: Cells along each side (odd; the alternate squares only fit 15 by 15, and the diamond squares 11 by 11)
+    default: 15
+    default-for:
+      layout: { diamond: 11 }
+      dimensions: { 3+: 5 }
+    min: 3
+    max: 25
+    step: 2
+  diagonals:
+    label: Diagonals
+    description: Whether words can also run diagonally (on a flat board)
+    default: false
+
+table:
+  board:
+    size: $size
+    dimensions: $dimensions
+    layout: $layout
+    start: center
+  bag:
+  rack:
+    size: 7
+
+turns:
+  order: rotate
+
+turn:
+  play:
+    make:
+      place:
+        from: hand
+        to: board
+        diagonals: $diagonals
+    check:
+      connected:
+      real-words:
+    score:
+      letter-values:
+        bingo: { tiles: 7, points: 50 }
+    then:
+      refill:
+  instead:
+    swap:
+      min-in-bag: 7
+    pass:
+
+anytime:
+  shuffle:
+  end:
+
+end:
+  out-of-tiles:
+  idle-turns:
+    rounds: 2
+  leftovers:

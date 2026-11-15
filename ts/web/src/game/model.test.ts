@@ -1,21 +1,27 @@
 import test, { suite, TestContext } from "node:test";
 import {
   BasicDictionary,
-  bananagrams,
+  wordRush,
+  builtinGames,
+  makeGame,
+  wordSnake,
   Repl,
-  scrabble,
+  gridWords,
   State,
   Tile,
   TileSet,
-  wordle,
+  wordGuess,
+  wordSearch,
 } from "@motli/core";
 import {
   canLift,
   liftCommand,
+  lineBetween,
   modeOf,
   Pending,
   placementCommand,
   tableau,
+  tapSelection,
 } from "./model";
 
 const dict = new BasicDictionary(
@@ -27,8 +33,8 @@ const bag = (letters: string) =>
     letters.split("").map((l) => new Tile([l], { score: 1 })),
   );
 
-function newScrabble(players?: string[]) {
-  const s = scrabble(dict, bag("abcdefghijklmnopqrstuvwxyz".repeat(4)), {
+function newGridWords(players?: string[]) {
+  const s = gridWords(dict, bag("abcdefghijklmnopqrstuvwxyz".repeat(4)), {
     players,
   });
   const hand = s.tileSets.find(
@@ -55,19 +61,19 @@ const pending = (
 
 suite("playing dragged tiles", () => {
   test("spells tiles in a row as a word across", (t: TestContext) => {
-    const s = newScrabble();
+    const s = newGridWords();
     const p = pending(s, "hand", [7, 7, 0], [7, 8, 1], [7, 9, 2]);
     t.assert.deepStrictEqual(placementCommand(s, p), { input: "cat 8h" });
   });
 
   test("spells tiles in a column as a word down, in any order dropped", (t: TestContext) => {
-    const s = newScrabble();
+    const s = newGridWords();
     const p = pending(s, "hand", [9, 7, 2], [7, 7, 0], [8, 7, 1]);
     t.assert.deepStrictEqual(placementCommand(s, p), { input: "cat h8" });
   });
 
   test("includes tiles already on the board, and plays through the repl", (t: TestContext) => {
-    const r = new Repl(newScrabble());
+    const r = new Repl(newGridWords());
     r.handleInput("cat 8h");
     t.assert.strictEqual(r.state.invalidities.length, 0);
     // an "s" on the end of cat: a single tile joins the word across
@@ -79,8 +85,34 @@ suite("playing dragged tiles", () => {
     });
   });
 
+  test("spells tiles along a diagonal, in games where words run diagonally", (t: TestContext) => {
+    const s = makeGame(
+      builtinGames().require("gridwords"),
+      {
+        dictionary: dict,
+        tiles: bag("abcdefghijklmnopqrstuvwxyz".repeat(4)),
+      },
+      { options: { diagonals: true } },
+    );
+    s.tileSets.find((set) => set.name === "hand")!.tiles = "catsxyz"
+      .split("")
+      .map((l) => new Tile([l], { score: 1 }));
+    // down and to the right, then up and to the right
+    t.assert.deepStrictEqual(
+      placementCommand(s, pending(s, "hand", [7, 7, 0], [8, 8, 1], [9, 9, 2])),
+      { input: "cat 8h\\" },
+    );
+    t.assert.deepStrictEqual(
+      placementCommand(s, pending(s, "hand", [9, 5, 0], [8, 6, 1], [7, 7, 2])),
+      { input: "cat 10f/" },
+    );
+    const r = new Repl(s);
+    r.handleInput("cat 8h\\");
+    t.assert.deepStrictEqual(r.state.invalidities, []);
+  });
+
   test("explains placements that can't be played", (t: TestContext) => {
-    const s = newScrabble();
+    const s = newGridWords();
     t.assert.match(
       (
         placementCommand(s, pending(s, "hand", [7, 7, 0], [8, 8, 1])) as {
@@ -101,7 +133,7 @@ suite("playing dragged tiles", () => {
   });
 
   test("writes positions on boards of more dimensions", (t: TestContext) => {
-    const s = scrabble(dict, bag("abcdefghijklmnopqrstuvwxyz".repeat(4)), {
+    const s = gridWords(dict, bag("abcdefghijklmnopqrstuvwxyz".repeat(4)), {
       dimensions: 3,
       size: 5,
     });
@@ -120,10 +152,10 @@ suite("playing dragged tiles", () => {
     t.assert.deepStrictEqual(placementCommand(s, p), { input: "cat 3,3,2z" });
   });
 
-  test("lifts tiles back in bananagrams", (t: TestContext) => {
-    const s = bananagrams(dict, bag("cat".repeat(30)));
+  test("lifts tiles back in wordrush", (t: TestContext) => {
+    const s = wordRush(dict, bag("cat".repeat(30)));
     t.assert.ok(canLift(s));
-    t.assert.ok(!canLift(newScrabble()));
+    t.assert.ok(!canLift(newGridWords()));
     const grid = s.tileSets.find((set) => set.name === "grid")!;
     t.assert.strictEqual(liftCommand(grid, grid.indexOf(12, 12)), "/lift 13m");
   });
@@ -131,7 +163,7 @@ suite("playing dragged tiles", () => {
 
 suite("table layout", () => {
   test("sorts sets by role, hiding other players' racks", (t: TestContext) => {
-    const s = newScrabble(["ann", "bob"]);
+    const s = newGridWords(["ann", "bob"]);
     const mine = tableau(s, 0);
     t.assert.deepStrictEqual(
       mine.boards.map((b) => b.name),
@@ -150,7 +182,7 @@ suite("table layout", () => {
       ["hand:1"],
     );
 
-    const w = tableau(wordle(dict, { answer: "cat", length: 3 }));
+    const w = tableau(wordGuess(dict, { answer: "cat", length: 3 }));
     t.assert.deepStrictEqual(
       w.boards.map((b) => b.name),
       ["board"],
@@ -162,17 +194,22 @@ suite("table layout", () => {
   });
 
   test("picks how each game is played with a pointer", (t: TestContext) => {
-    t.assert.strictEqual(modeOf("scrabble"), "place");
-    t.assert.strictEqual(modeOf("bananagrams"), "place");
-    t.assert.strictEqual(modeOf("word-search"), "select");
-    t.assert.strictEqual(modeOf("boggle"), "spell");
+    const letters = bag("abcdefghijklmnopqrstuvwxyz".repeat(4));
+    t.assert.strictEqual(modeOf(newGridWords()), "place");
+    t.assert.strictEqual(modeOf(wordRush(dict, letters)), "place");
+    t.assert.strictEqual(
+      modeOf(wordSearch(dict, letters, { words: ["cat"] })),
+      "select",
+    );
+    t.assert.strictEqual(modeOf(wordSnake(dict, letters)), "spell");
+    t.assert.strictEqual(modeOf(wordGuess(dict, { length: 3 })), "spell");
   });
 });
 
 suite("board layout", () => {
-  test("crops bananagrams grids around the tiles", async (t: TestContext) => {
+  test("crops wordrush grids around the tiles", async (t: TestContext) => {
     const { gridLayout } = await import("./layout");
-    const s = bananagrams(dict, bag("cat".repeat(30)));
+    const s = wordRush(dict, bag("cat".repeat(30)));
     const grid = s.tileSets.find((set) => set.name === "grid")!;
     const empty = gridLayout(grid);
     t.assert.strictEqual(empty.cols, 9);
@@ -186,7 +223,10 @@ suite("board layout", () => {
 
   test("lays boards of 3 dimensions out as slices side by side", async (t: TestContext) => {
     const { gridLayout } = await import("./layout");
-    const s = scrabble(dict, bag("abc".repeat(30)), { dimensions: 3, size: 5 });
+    const s = gridWords(dict, bag("abc".repeat(30)), {
+      dimensions: 3,
+      size: 5,
+    });
     const l = gridLayout(board(s));
     t.assert.deepStrictEqual([l.cols, l.rows], [29, 5]);
     // (x 1, y 2, layer 3): six cells along per layer
@@ -194,5 +234,45 @@ suite("board layout", () => {
       l.cells.find((c) => c.index === 1 + 2 * 5 + 3 * 25),
       { index: 1 + 2 * 5 + 3 * 25, x: 19, y: 2 },
     );
+  });
+});
+
+suite("word search selection", () => {
+  // 4 by 4, cell = row * 4 + col
+  const grid = new TileSet(
+    "grid",
+    Array.from({ length: 16 }, () => new Tile(["a"])),
+    [4, 4],
+  );
+
+  test("lines run across, down and diagonally", (t: TestContext) => {
+    t.assert.deepStrictEqual(lineBetween(grid, 0, 3), [0, 1, 2, 3]);
+    t.assert.deepStrictEqual(lineBetween(grid, 12, 0), [12, 8, 4, 0]);
+    t.assert.deepStrictEqual(lineBetween(grid, 15, 5), [15, 10, 5]);
+    t.assert.deepStrictEqual(lineBetween(grid, 3, 9), [3, 6, 9]);
+    t.assert.deepStrictEqual(lineBetween(grid, 0, 0), [0]);
+    t.assert.strictEqual(lineBetween(grid, 0, 6), undefined);
+  });
+
+  test("tapping letters one at a time spells a word", (t: TestContext) => {
+    let sel: number[] = [];
+    for (const cell of [0, 5, 10]) {
+      sel = tapSelection(grid, sel, cell);
+    }
+    t.assert.deepStrictEqual(sel, [0, 10]);
+  });
+
+  test("tapping a letter that isn't next starts a new word", (t: TestContext) => {
+    t.assert.deepStrictEqual(tapSelection(grid, [0], 3), [3]);
+    t.assert.deepStrictEqual(tapSelection(grid, [0, 2], 1), [1]);
+    t.assert.deepStrictEqual(tapSelection(grid, [0, 1], 5), [5]);
+    t.assert.deepStrictEqual(tapSelection(grid, [0, 2], 6), [6]);
+    t.assert.deepStrictEqual(tapSelection(grid, [0, 2], 0), [0]);
+  });
+
+  test("tapping the end takes it back a letter", (t: TestContext) => {
+    t.assert.deepStrictEqual(tapSelection(grid, [0, 2], 2), [0, 1]);
+    t.assert.deepStrictEqual(tapSelection(grid, [0, 1], 1), [0]);
+    t.assert.deepStrictEqual(tapSelection(grid, [0], 0), []);
   });
 });

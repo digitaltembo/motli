@@ -10,6 +10,7 @@ import {
   PeerInfo,
   ServerMessage,
 } from "./protocol";
+import { t } from "../text";
 
 /** Creates the game from the players' names in turn order */
 export type CreateGame = (players: string[]) => State;
@@ -70,6 +71,11 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
   expected = 0;
   private id = -1;
   private seq = 0;
+  /** Which round of the game this is: 0, then one more for each replay */
+  private round = 0;
+  /** Whether a player has left, so the game can't be replayed with everyone */
+  private someoneLeft = false;
+  private create?: CreateGame;
   private rng: Random = Math.random;
   private closed = false;
   private startedAt = 0;
@@ -127,7 +133,7 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
       this.addTypedListener("start", resolve);
       this.addTypedListener("error", (message) => reject(new Error(message)));
       this.addTypedListener("closed", () =>
-        reject(new Error("The connection closed before the game started")),
+        reject(new Error(t("net.closedBeforeStart"))),
       );
     });
   }
@@ -187,12 +193,31 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
     }
   }
 
+  /**
+   * Asks to play the game again, once it's over, with the same settings and players and a
+   * new seed. Every surface hears `start` again when it begins
+   */
+  replay() {
+    const state = this.state;
+    if (state == null) {
+      this.dispatchTypedEvent("error", t("net.notStarted"));
+    } else if (!state.over) {
+      this.reject("invalid.notOver");
+    } else if (this.someoneLeft) {
+      this.reject("invalid.replayLeft");
+    } else if (this.closed) {
+      this.reject("invalid.disconnected");
+    } else {
+      this.channel.send({ type: "replay", round: this.round });
+    }
+  }
+
   /** Handles a line typed by this surface's player */
   handleInput = (line: string) => {
     const trimmed = line.trim();
     const state = this.state;
     if (state == null) {
-      this.dispatchTypedEvent("error", "The game hasn't started yet");
+      this.dispatchTypedEvent("error", t("net.notStarted"));
       return;
     }
     // typing the number of an offered choice is the same as typing its input
@@ -201,6 +226,10 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
       : undefined;
     const input = choice?.input ?? trimmed;
     const [cmd, args] = parseInput(input);
+    if (cmd === "replay" && !handledEvent(state, cmd)) {
+      this.replay();
+      return;
+    }
     if (!handledEvent(state, cmd)) {
       this.dispatchTypedEvent("unhandledCommand", [cmd, args]);
       return;
@@ -232,7 +261,7 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
   private async receive(raw: unknown) {
     const message = parseServerMessage(raw);
     if (message == null) {
-      this.dispatchTypedEvent("error", "Invalid message from the relay");
+      this.dispatchTypedEvent("error", t("net.invalidRelayMessage"));
       return;
     }
     switch (message.type) {
@@ -251,9 +280,14 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
         this.players = message.players;
         this.me = message.players.findIndex((p) => p.id === this.id);
         this.rng = seededRandom(message.seed);
+        this.round = message.round;
+        this.seq = 0;
+        clearTimeout(this.timer);
         const names = message.players.map((p) => p.name);
         try {
-          const create = await this.createGame(message.config);
+          // replays have the same settings, so what was loaded for them is kept
+          this.create ??= await this.createGame(message.config);
+          const create = this.create;
           // the game clock starts at 0, when the relay started the game
           this.startedAt = Date.now();
           this.state = withRandom(this.rng, () =>
@@ -276,10 +310,7 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
       }
       case "play": {
         if (this.state == null || message.seq !== this.seq + 1) {
-          this.dispatchTypedEvent(
-            "error",
-            "Out of sync with the other players",
-          );
+          this.dispatchTypedEvent("error", t("net.outOfSync"));
           this.close();
           return;
         }
@@ -303,6 +334,7 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
         return;
       }
       case "left":
+        this.someoneLeft = true;
         if (this.state && !this.state.over) {
           this.state = addMessages(
             { ...this.state, over: true, choices: undefined },

@@ -1,13 +1,13 @@
 import test, { suite, TestContext } from "node:test";
 import {
   BasicDictionary,
-  bananagrams,
+  wordRush,
   Repl,
-  scrabble,
+  gridWords,
   State,
   Tile,
   TileSet,
-  wordle,
+  wordGuess,
 } from "@motli/core";
 import { fit, truncate, visibleWidth, wrap } from "./ansi";
 import { composeFrame, initialUi, UiState } from "./layout";
@@ -52,13 +52,13 @@ suite("ansi", () => {
 suite("tui layout", () => {
   test("always fills exactly the screen, without overflowing it", (t: TestContext) => {
     const games = [
-      wordle(dict, { answer: "slate" }),
-      scrabble(dict, bag("abcdefghijklmnopqrstuvwxyz")),
-      scrabble(dict, bag("abcdefghijklmnopqrstuvwxyz"), {
+      wordGuess(dict, { answer: "slate" }),
+      gridWords(dict, bag("abcdefghijklmnopqrstuvwxyz")),
+      gridWords(dict, bag("abcdefghijklmnopqrstuvwxyz"), {
         dimensions: 3,
         size: 7,
       }),
-      bananagrams(dict, bag("abcdefghijklmnopqrstuvwxyz")),
+      wordRush(dict, bag("abcdefghijklmnopqrstuvwxyz")),
     ];
     for (const s of games) {
       for (const [cols, rows] of [
@@ -80,7 +80,7 @@ suite("tui layout", () => {
   });
 
   test("puts the log beside the board when there's room, and under it otherwise", (t: TestContext) => {
-    const s = new Repl(wordle(dict, { answer: "slate" }));
+    const s = new Repl(wordGuess(dict, { answer: "slate" }));
     s.handleInput("crane");
     const ui = { log: ["> crane", "a message from the log"] };
 
@@ -101,8 +101,8 @@ suite("tui layout", () => {
   });
 
   test("centers the board and log", (t: TestContext) => {
-    const s = wordle(dict, { answer: "slate" });
-    // wordle's board is 19 columns wide, then a gap of 3 and a log 48 wide
+    const s = wordGuess(dict, { answer: "slate" });
+    // wordguess's board is 19 columns wide, then a gap of 3 and a log 48 wide
     const blockWidth = 19 + 3 + 48;
     for (const cols of [140, 121]) {
       const { lines, cursor } = frameText(s, {}, cols, 40);
@@ -131,7 +131,7 @@ suite("tui layout", () => {
   });
 
   test("scrolls boards taller than the screen", (t: TestContext) => {
-    const s = scrabble(dict, bag("abcdefghijklmnopqrstuvwxyz"));
+    const s = gridWords(dict, bag("abcdefghijklmnopqrstuvwxyz"));
     const top = frameText(s, {}, 120, 12);
     t.assert.ok(top.maxScroll > 0);
     t.assert.ok(top.lines[1].includes("↓"));
@@ -148,7 +148,9 @@ suite("tui layout", () => {
 
   test("shows scores, choices, the help overlay, and hides racks when handing over", (t: TestContext) => {
     const r = new Repl(
-      scrabble(dict, bag("cataaaaaaaaaaaaaaaaaa"), { players: ["ann", "bob"] }),
+      gridWords(dict, bag("cataaaaaaaaaaaaaaaaaa"), {
+        players: ["ann", "bob"],
+      }),
     );
     r.state.tileSets.find((set) => set.name === "hand:0")!.tiles = "catxxxx"
       .split("")
@@ -169,7 +171,7 @@ suite("tui layout", () => {
   });
 
   test("shows the time left in the title bar", (t: TestContext) => {
-    const s = wordle(dict, { answer: "slate" });
+    const s = wordGuess(dict, { answer: "slate" });
     t.assert.ok(
       frameText(s, { clock: "1:05" }, 80, 20).lines[0].includes("1:05 left"),
     );
@@ -177,14 +179,14 @@ suite("tui layout", () => {
   });
 
   test("shortens the hints to fit narrow terminals", (t: TestContext) => {
-    const s = wordle(dict, { answer: "slate" });
+    const s = wordGuess(dict, { answer: "slate" });
     t.assert.ok(frameText(s, {}, 120, 20).lines[18].includes("Ctrl-C quit"));
     t.assert.ok(frameText(s, {}, 40, 20).lines[18].includes("Ctrl-C quit"));
     t.assert.ok(frameText(s, {}, 25, 20).lines[18].includes("/help"));
   });
 
   test("keeps the cursor on screen for long input", (t: TestContext) => {
-    const s = wordle(dict, { answer: "slate" });
+    const s = wordGuess(dict, { answer: "slate" });
     const input = "x".repeat(100);
     const { cursor, lines } = frameText(s, { input, cursor: 100 }, 40, 10);
     t.assert.ok(cursor[1] < 40);

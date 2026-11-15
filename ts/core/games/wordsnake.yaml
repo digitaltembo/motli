@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=./game.schema.json
+# Find words in a grid of letters before time runs out
+schema: 1
+id: wordsnake
+name: WordSnake
+description: Find as many words as you can in a grid of letters before time runs out. Optionally, a word can use the same tile more than once (just not twice in a row), so longer words are within reach.
+
+players:
+  min: 1
+  max: 8
+
+options:
+  dimensions:
+    label: Dimensions
+    description: 2 for a square grid, 3 for a cube (where tiles touch across 26 neighbors), and so on
+    default: 2
+    min: 2
+    max: 4
+  size:
+    label: Size
+    description: Tiles along each side
+    default: 4
+    default-for:
+      dimensions: { 3+: 3 }
+    min: 2
+    max: 8
+  time:
+    label: Seconds
+    description: Time limit in seconds (0 for none)
+    default: 180
+    min: 0
+    step: 30
+  reuse:
+    label: Reuse tiles
+    description: Whether a word can use the same tile more than once (just not twice in a row)
+    default: false
+  min-length:
+    label: Shortest word
+    description: Fewest letters in a word
+    default: 3
+    default-for:
+      reuse: { true: 4 }
+    min: 2
+    max: 8
+
+table:
+  dealt-grid:
+    size: $size
+    dimensions: $dimensions
+    qu: true
+
+turns:
+  order: together
+
+turn:
+  play:
+    make:
+      trace:
+        diagonals: true
+        reuse: $reuse
+    check:
+      min-length:
+        length: $min-length
+      real-words:
+      not-repeated:
+    score:
+      by-length:
+        table: { "3": 1, "4": 1, "5": 2, "6": 3, "7": 5, "8+": 11 }
+        shared: cancel
+
+anytime:
+  words:
+  end:
+
+end:
+  time-limit:
+    seconds: $time

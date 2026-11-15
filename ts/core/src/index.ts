@@ -1,10 +1,14 @@
 export * from "./rules/rules";
 export * from "./types";
 export * from "./rulesets/rulesets";
+export * from "./games";
 export * from "./Dictionary";
 export * from "./Repl";
 export * from "./TileSet";
 export * from "./net";
+export * from "./computer";
+export { fill, form, MESSAGES, t } from "./text";
+export type { Text } from "./text";
 export { random, seededRandom, randomSeed, withRandom } from "./random";
 export type { Random } from "./random";
 export { now, withClock } from "./clock";

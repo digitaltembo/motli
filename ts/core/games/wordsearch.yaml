@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./game.schema.json
+# Find the listed words hidden in a grid
+schema: 1
+id: wordsearch
+name: WordSearch
+description: Find the listed words hidden in a grid of letters.
+
+options:
+  size:
+    label: Size
+    description: Width and height of the grid
+    default: 10
+    min: 6
+    max: 20
+  words:
+    label: Words
+    description: How many words to hide
+    default: 8
+    min: 1
+    max: 20
+
+table:
+  hidden-words:
+    size: $size
+    count: $words
+    min-length: 4
+    max-length: 8
+
+turn:
+  play:
+    make:
+      mark-line:
+    check:
+      hidden-word:
+      not-repeated:
+    score:
+      per-word:
+        points: 1
+    then:
+      mark-found:
+
+anytime:
+  start-hint:
+  end:
+    doc: give up and reveal the rest
+
+end:
+  all-found:

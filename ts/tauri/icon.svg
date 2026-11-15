@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- a tile with an m, in the app's colors: papaya whip on deep space blue -->
+  <rect width="1024" height="1024" rx="220" fill="#003049"/>
+  <rect x="160" y="160" width="704" height="704" rx="120" fill="#fdf0d5"/>
+  <rect x="160" y="800" width="704" height="64" rx="32" fill="#e8d6b4"/>
+  <path d="M330 690V450M330 500c0-60 40-96 92-96s90 36 90 96v190M512 500c0-60 40-96 92-96s90 36 90 96v190"
+        fill="none" stroke="#003049" stroke-width="78" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

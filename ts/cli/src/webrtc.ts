@@ -1,6 +1,8 @@
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { RTCDataChannel, RTCPeerConnection } from "werift";
 import type { Channel, Message } from "@motli/core";
+import { say } from "./text";
+import { t } from "@motli/core";
 
 /**
  * WebRTC data channels as motli channels, for playing across networks without a game
@@ -40,9 +42,7 @@ export function decodeCode(
 ): Description {
   const trimmed = code.trim().replace(/\s+/g, "");
   if (!trimmed.startsWith(CODE_PREFIX)) {
-    throw new Error(
-      `That isn't a motli code (they start with "${CODE_PREFIX}")`,
-    );
+    throw new Error(t({ key: "net.notACode", opts: { prefix: CODE_PREFIX } }));
   }
   let parsed: { t?: unknown; s?: unknown };
   try {
@@ -52,13 +52,11 @@ export function decodeCode(
       ).toString("utf8"),
     );
   } catch {
-    throw new Error("That code is damaged; copy the whole thing and try again");
+    throw new Error(t("net.damagedCode"));
   }
   if (parsed.t !== type || typeof parsed.s !== "string") {
     throw new Error(
-      type === "offer"
-        ? "That's a reply code; paste the host's invite code instead"
-        : "That's an invite code; paste the reply code the player sent back",
+      t(type === "offer" ? "net.wantedInvite" : "net.wantedReply"),
     );
   }
   return { type, sdp: parsed.s };
@@ -121,16 +119,12 @@ function opened(
         return;
       }
       pc.close();
-      reject(
-        new Error(
-          "Couldn't connect. If you're on different networks, one of them may need a TURN server (--turn)",
-        ),
-      );
+      reject(new Error(say("net.couldntConnect")));
     }, CONNECT_TIMEOUT);
     pc.connectionStateChange.subscribe((state) => {
       if (state === "failed" && !patient) {
         clearTimeout(timer);
-        reject(new Error("The connection failed"));
+        reject(new Error(say("net.failed")));
       }
     });
     dc.then((channel) => {

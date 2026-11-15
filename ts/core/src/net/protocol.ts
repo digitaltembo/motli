@@ -13,7 +13,13 @@ export type ClientMessage =
   /** Asks to be seated in the game */
   | { type: "join"; name: string }
   /** A line of input for the game, e.g. "cat 8h" or "/swap qz" */
-  | { type: "submit"; input: string };
+  | { type: "submit"; input: string }
+  /**
+   * Asks to play the game again, once it's over: the same settings and players, with a new
+   * seed. `round` is the round being replayed (from `start`), so that several players asking
+   * at once only restart it once
+   */
+  | { type: "replay"; round: number };
 
 /** Messages the relay sends to surfaces */
 export type ServerMessage =
@@ -23,9 +29,16 @@ export type ServerMessage =
   | { type: "lobby"; players: PeerInfo[]; expected: number }
   /**
    * Everyone is here: start the game. Players are in turn order, and `config` holds the
-   * game's settings, in whatever form the surfaces agree on
+   * game's settings, in whatever form the surfaces agree on. Sent again for each replay, with
+   * a new seed and the next `round` (counting from 0), after which plays are numbered afresh
    */
-  | { type: "start"; seed: number; players: PeerInfo[]; config: unknown }
+  | {
+      type: "start";
+      seed: number;
+      players: PeerInfo[];
+      config: unknown;
+      round: number;
+    }
   /**
    * A play, numbered in the order every surface must apply it, by the index of the player
    * in `start.players`, made `at` milliseconds after the game started (by the relay's clock)
@@ -57,6 +70,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return isStr(raw.name) ? { type: "join", name: raw.name } : null;
     case "submit":
       return isStr(raw.input) ? { type: "submit", input: raw.input } : null;
+    case "replay":
+      return isInt(raw.round) ? { type: "replay", round: raw.round } : null;
   }
   return null;
 }
@@ -82,6 +97,8 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
             seed: raw.seed,
             players: raw.players,
             config: raw.config,
+            // relays from before replays don't send it
+            round: isInt(raw.round) ? raw.round : 0,
           }
         : null;
     case "play":

@@ -356,6 +356,7 @@ function Table({ game, view }: { game: Game; view: VolumeView }) {
     };
     const up = (e: PointerEvent) => {
       swiping.current = false;
+      selecting.current = false;
       const d = dragRef.current;
       if (!d) return;
       dragRef.current = undefined;
@@ -469,6 +470,9 @@ function Table({ game, view }: { game: Game; view: VolumeView }) {
     if (t.role !== "none") setHover(t.id);
     if (swiping.current && t.role === "swipe") {
       game.swipe(t.set, t.index);
+    }
+    if (selecting.current && t.selectable) {
+      game.select(t.selectable.board, t.selectable.cell, "move");
     }
   };
   const onOut = (_: ThreeEvent<PointerEvent>, t: Tile3D) => {

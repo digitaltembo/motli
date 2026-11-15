@@ -11,6 +11,7 @@ import {
   TileSetDisplay,
 } from "@motli/core";
 import { t } from "./labels";
+import { say } from "./text";
 
 const STYLE_ORDER = ["playArea", "hand", "bag"] as const;
 
@@ -93,7 +94,7 @@ function renderTileSets(s: State, revealPrivate: boolean, viewer?: number) {
       }
       s.players.forEach((player, i) => {
         emit("");
-        emit(styleText("dim", `${player.name}'s words:`));
+        emit(styleText("dim", say("display.words", { name: player.name })));
         const mine = owned.filter((set) => set.owner === i);
         mine.forEach((set) => displayTileSet(set));
         if (mine.length === 0) {
@@ -108,13 +109,16 @@ function renderTileSets(s: State, revealPrivate: boolean, viewer?: number) {
 
 function displayScores(s: State) {
   if (!s.players) {
-    emit(styleText("bold", `score: ${s.score.value}`));
+    emit(styleText("bold", say("display.score", { score: s.score.value })));
     return;
   }
   emit(
     s.players
       .map((p, i) => {
-        const text = `${p.name}: ${p.score.value}`;
+        const text = say("display.playerScore", {
+          name: p.name,
+          score: p.score.value,
+        });
         return i === s.turn && !s.over && !s.simultaneous
           ? styleText(["bold", "underline"], text)
           : text;
@@ -142,14 +146,22 @@ function displayStatus(s: State) {
 export function displayTileSet(set: TileSet) {
   const d = set.display ?? {};
   if (d.countOnly) {
-    emit(styleText("dim", `${d.title ?? set.name}: ${set.filledCount} tiles`));
+    emit(
+      styleText(
+        "dim",
+        say("display.tileCount", {
+          title: d.title ?? set.name,
+          count: set.filledCount,
+        }),
+      ),
+    );
     return;
   }
   if (!d.compact) {
     emit("");
   }
   if (d.title) {
-    emit(styleText("dim", `${d.title}:`));
+    emit(styleText("dim", say("display.title", { title: d.title })));
   }
 
   const is2d = set.dimensions.length > 0 && !d.hideEmpty && !d.sorted;
@@ -215,8 +227,10 @@ function displayNd(set: TileSet, d: TileSetDisplay) {
   }
 
   const width = Math.max(tileWidth(set.tiles, d), `${nx}`.length);
+  // boxed tiles are drawn in brackets
+  const cellWidth = width + (d.boxed ? 2 : 0);
   const labelWidth = `${ny}`.length;
-  const sliceWidth = labelWidth + 1 + nx * (width + 1) - 1;
+  const sliceWidth = labelWidth + 1 + nx * (cellWidth + 1) - 1;
   const slices = combos.map((combo) => {
     const lines: [text: string, plainWidth: number][] = [];
     const title = combo.map((c, i) => `${ND_AXES[i + 2]}=${c + 1}`).join(" ");
@@ -224,7 +238,9 @@ function displayNd(set: TileSet, d: TileSetDisplay) {
     const header =
       " ".repeat(labelWidth + 1) +
       Array.from({ length: nx })
-        .map((_, x) => `${x + 1}`.padStart(width))
+        .map((_, x) =>
+          `${x + 1}`.padStart(width + (d.boxed ? 1 : 0)).padEnd(cellWidth),
+        )
         .join(" ");
     lines.push([styleText("dim", header), header.length]);
     for (let y = 0; y < ny; y++) {

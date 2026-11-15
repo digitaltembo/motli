@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=./game.schema.json
+# Race to use every tile in one connected grid of words
+schema: 1
+id: wordrush
+name: WordRush
+description: Race to use every tile in your hand in one connected grid of words.
+
+players:
+  min: 1
+  max: 8
+
+options:
+  dimensions:
+    label: Dimensions
+    description: 2 for a flat grid, 3 for a cube, and so on
+    default: 2
+    min: 2
+    max: 4
+  size:
+    label: Grid size
+    description: Cells along each side of each player's grid
+    default: 26
+    default-for:
+      dimensions: { "3": 15, 4+: 9 }
+    min: 9
+    max: 26
+
+table:
+  board:
+    name: grid
+    size: $size
+    dimensions: $dimensions
+    title: grid
+    each-player: true
+    crop: true
+  bag:
+    title: pool
+  rack:
+    size: null
+    deal: { 1-4: 21, 5-6: 15, 7+: 11 }
+    sorted: true
+    title: hand
+
+turns:
+  order: together
+
+turn:
+  play:
+    make:
+      place:
+        from: hand
+        to: grid
+        center-first: true
+    check:
+      whole-grid:
+    commit:
+      draw:
+
+anytime:
+  lift:
+  swap:
+    cost: 3
+  shuffle:

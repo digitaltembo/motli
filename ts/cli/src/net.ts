@@ -4,6 +4,7 @@ import {
   Channel,
   channelPair,
   ClientMessage,
+  ComputerPeer,
   encodeLine,
   LineDecoder,
   Message,
@@ -13,7 +14,12 @@ import {
 } from "@motli/core";
 import { createInterface, Interface } from "node:readline";
 import { Args } from "./parseArgs";
-import { gameConfig, parseGameConfig, prepareGame } from "./games";
+import {
+  gameConfig,
+  loadDefinition,
+  parseGameConfig,
+  prepareGame,
+} from "./games";
 import {
   acceptInvite,
   createInvite,
@@ -21,6 +27,7 @@ import {
   IceOpts,
   isCode,
 } from "./webrtc";
+import { say } from "./text";
 
 const shutdownHandlers: (() => void)[] = [];
 
@@ -44,7 +51,7 @@ function prompter() {
           output: process.stdout,
         });
         rl.question(question, resolve);
-        rl.once("close", () => reject(new Error("No input")));
+        rl.once("close", () => reject(new Error(say("net.noInput"))));
       }),
     close: () => rl?.close(),
   };
@@ -120,9 +127,7 @@ const MAX_SOCKET_PATH = 103;
 
 function checkPath(path: string) {
   if (Buffer.byteLength(path) > MAX_SOCKET_PATH) {
-    throw new Error(
-      `The socket path ${path} is too long for a unix socket (at most ${MAX_SOCKET_PATH} bytes); choose a shorter one`,
-    );
+    throw new Error(say("net.socketTooLong", { path, max: MAX_SOCKET_PATH }));
   }
 }
 
@@ -154,7 +159,7 @@ export async function hostRelay(path: string, relay: Relay): Promise<Server> {
       () => false,
     );
     if (live) {
-      throw new Error(`A game is already being hosted at ${path}`);
+      throw new Error(say("net.alreadyHosted", { path }));
     }
     unlinkSync(path);
   }
@@ -189,22 +194,27 @@ export async function startNetSession(args: Args): Promise<NetSession> {
       ? hostWebRtc(args, factory)
       : joinWebRtc(args, factory);
   }
-  if (args.host != null) {
+  if (args.host != null || args.computers > 0) {
     const config = gameConfig(args);
     // check the settings work before anyone joins
     await prepareGame(config);
     const relay = new Relay({ players: hostPlayers(args), config });
-    await hostRelay(args.host, relay);
+    // alone with computers, no one else needs to connect
+    if (args.host != null) {
+      await hostRelay(args.host, relay);
+    }
     // the host plays too, connected to the relay in memory
     const [mine, relaySide] = channelPair<ClientMessage, ServerMessage>();
     relay.connect(relaySide);
-    return new NetSession(mine, factory, args.name);
+    const session = new NetSession(mine, factory, args.name);
+    seatComputers(relay, factory, args);
+    return session;
   }
   const path = args.join as string;
   const socket = await connect(path).catch((e: NodeJS.ErrnoException) => {
     throw new Error(
       e.code === "ENOENT" || e.code === "ECONNREFUSED"
-        ? `No game is being hosted at ${path}`
+        ? say("net.noHost", { path })
         : e.message,
     );
   });
@@ -216,10 +226,45 @@ export async function startNetSession(args: Args): Promise<NetSession> {
   );
 }
 
-function hostPlayers(args: Args) {
+/** How many people play a hosted game (the host included) */
+function hostPeople(args: Args) {
   return Array.isArray(args.players)
     ? args.players.length
-    : ((args.players as number | undefined) ?? 2);
+    : ((args.players as number | undefined) ?? (args.computers > 0 ? 1 : 2));
+}
+
+/** How many play a hosted game: its people, and computers */
+function hostPlayers(args: Args) {
+  const count = hostPeople(args) + args.computers;
+  const definition = loadDefinition(args.game);
+  if (count > definition.players.max) {
+    throw new Error(
+      say("net.tooManyPlayers", {
+        game: definition.name,
+        max: definition.players.max,
+        count,
+      }),
+    );
+  }
+  return count;
+}
+
+/**
+ * Seats the computer players (--computers) in the host's relay, where they join like
+ * anyone else, after the host
+ */
+function seatComputers(
+  relay: Relay,
+  factory: (config: unknown) => ReturnType<typeof prepareGame>,
+  args: Args,
+) {
+  for (let i = 0; i < args.computers; i++) {
+    const computer = new ComputerPeer(relay, factory, {
+      name: say("net.computerName", { difficulty: args.difficulty }),
+      difficulty: args.difficulty,
+    });
+    shutdownHandlers.push(() => computer.close());
+  }
 }
 
 /**
@@ -238,33 +283,29 @@ async function hostWebRtc(
   const [mine, relaySide] = channelPair<ClientMessage, ServerMessage>();
   relay.connect(relaySide);
   const session = new NetSession(mine, factory, args.name);
+  seatComputers(relay, factory, args);
   const ice = iceOpts(args);
   const { ask, close } = prompter();
 
   console.log(
-    `Hosting ${args.game} over WebRTC for ${players} players. For each player, send them an invite code; they join with:
-  npm run tui -- --join <invite code>    (or npm run cli)
-and send you back a reply code to paste here.`,
+    say("net.hostingWebrtc", { game: config.definition.name, players }),
   );
   try {
-    for (let seat = 2; seat <= players; seat++) {
+    // computers are already seated: invite the people
+    for (let seat = 2; seat <= hostPeople(args); seat++) {
       const invite = await createInvite(ice);
-      console.log(`
-Invite code for player ${seat}:
-
-${invite.code}
-`);
+      console.log(say("net.invite", { seat, code: invite.code }));
       const channel = await askUntil(
         ask,
-        `Paste player ${seat}'s reply code: `,
+        say("net.askReply", { seat }),
         async (reply) => {
-          console.log("Connecting...");
+          console.log(say("net.connecting"));
           return invite.accept<ServerMessage, ClientMessage>(reply);
         },
       );
       shutdownHandlers.push(() => channel.close());
       relay.connect(channel);
-      console.log(`Player ${seat} connected.`);
+      console.log(say("net.playerConnected", { seat }));
     }
   } finally {
     close();
@@ -285,20 +326,13 @@ async function joinWebRtc(
         args.join != null && isCode(args.join)
           ? Promise.resolve(args.join)
           : ask(q),
-      "Paste the host's invite code: ",
+      say("net.askInvite"),
       (code) => acceptInvite<ClientMessage, ServerMessage>(code, ice),
     );
-    console.log(
-      `
-Send this reply code back to the host:
-
-${reply}
-
-Waiting for the host to paste it...`,
-    );
+    console.log(say("net.reply", { code: reply }));
     const open = await channel;
     shutdownHandlers.push(() => open.close());
-    console.log("Connected.");
+    console.log(say("net.connected"));
     return new NetSession(open, factory, args.name);
   } finally {
     close();
@@ -312,25 +346,34 @@ export async function waitForPlayers(
 ): Promise<NetSession> {
   if (usesWebRtc(args)) {
     // instructions were given while connecting
+  } else if (args.host == null && args.join == null) {
+    // alone with computers, who are already seated
   } else if (args.host != null) {
     console.log(
-      `Hosting ${args.game}. Others can join from another terminal with:\n  npm run cli -- --join ${args.host}\n  npm run tui -- --join ${args.host}`,
+      say("net.hosting", {
+        game: loadDefinition(args.game).name,
+        path: args.host,
+      }),
     );
   } else {
-    console.log(`Joined the game at ${args.join}`);
+    console.log(say("net.joined", { path: args.join }));
   }
   const showLobby = () => {
     if (session.state == null && session.players.length > 0) {
       console.log(
-        `Waiting for players (${session.players.length}/${session.expected}): ${session.players
-          .map((p) => p.name)
-          .join(", ")}`,
+        say("net.lobby", {
+          joined: session.players.length,
+          expected: session.expected,
+          names: session.players.map((p) => p.name).join(", "),
+        }),
       );
     }
   };
-  // the lobby may have already been announced
-  showLobby();
-  session.addTypedListener("lobby", showLobby);
+  // the lobby may have already been announced (alone with computers, there's no wait)
+  if (args.host != null || args.join != null) {
+    showLobby();
+    session.addTypedListener("lobby", showLobby);
+  }
   await session.started();
   return session;
 }

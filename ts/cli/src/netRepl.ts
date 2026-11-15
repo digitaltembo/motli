@@ -2,8 +2,10 @@ import { createInterface } from "node:readline";
 import { styleText } from "node:util";
 import { NetSession } from "@motli/core";
 import { display, renderStatus } from "./display";
-import { help } from "./labels";
+import { help, t } from "./labels";
 import { shutdown } from "./net";
+import { suggestion } from "./repl";
+import { say } from "./text";
 
 /** Plays a networked game line by line, as this surface's player */
 export function netRepl(session: NetSession) {
@@ -16,7 +18,9 @@ export function netRepl(session: NetSession) {
     if (session.isMyTurn) {
       process.stdout.write("> ");
     } else {
-      console.log(styleText("dim", `Waiting for ${session.currentName}...`));
+      console.log(
+        styleText("dim", say("play.waitingFor", { name: session.currentName })),
+      );
     }
   };
   const draw = (s = state()) => {
@@ -28,16 +32,17 @@ export function netRepl(session: NetSession) {
     switch (command) {
       case "h":
       case "help":
-        console.log(help(state().game));
+        console.log(help(state()));
+        break;
+      case "suggest":
+        console.log(suggestion(state(), session.me));
         break;
       case "e":
       case "exit":
         leave();
         break;
       default:
-        console.log(
-          styleText("red", `Unknown command /${command}. Try /help.`),
-        );
+        console.log(styleText("red", say("play.unknownCommand", { command })));
     }
     prompt();
   });
@@ -62,10 +67,20 @@ export function netRepl(session: NetSession) {
       return;
     }
     const name = s.players?.[player]?.name;
-    console.log(styleText("bold", `\n${name} played: ${input || "(pass)"}`));
+    console.log(
+      styleText(
+        "bold",
+        `\n${say("play.played", { name, input: input || say("play.passed") })}`,
+      ),
+    );
     draw();
   });
   session.addTypedListener("left", () => draw());
+  // a replay: the game starts again
+  session.addTypedListener("start", (s) => {
+    console.log(`\n${say("play.replayed")}\n\n${help(s)}`);
+    draw(s);
+  });
   session.addTypedListener("error", (message) =>
     console.log(styleText("red", message)),
   );
@@ -81,7 +96,7 @@ export function netRepl(session: NetSession) {
   };
   session.addTypedListener("closed", () => {
     if (!leaving) {
-      console.log(styleText("red", "Disconnected from the game."));
+      console.log(styleText("red", t("invalid.disconnected")));
     }
     leave();
   });
@@ -93,6 +108,6 @@ export function netRepl(session: NetSession) {
   rl.on("SIGINT", leave);
   process.on("SIGINT", leave);
 
-  console.log(help(state().game));
+  console.log(help(state()));
   draw();
 }

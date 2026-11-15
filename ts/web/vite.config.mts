@@ -44,15 +44,25 @@ function corpusData(): Plugin {
   };
 }
 
+/**
+ * Running in the Tauri app on a phone or emulator (npm run ios/android -w @motli/tauri), the
+ * dev server has to be reachable from the device, at the address Tauri gives
+ */
+const tauriHost = process.env.TAURI_DEV_HOST;
+
 export default defineConfig({
   plugins: [react(), corpusData()],
+  server: tauriHost
+    ? { host: tauriHost, hmr: { protocol: "ws", host: tauriHost, port: 5174 } }
+    : undefined,
+  // keep the Tauri app's Rust build output on screen alongside Vite's
+  clearScreen: false,
   // three.js alone is most of the 3D theme's chunk, which is only loaded for that theme
   build: { chunkSizeWarningLimit: 1100 },
   resolve: {
     alias: {
-      // use core and the cli's labels from source, so changes show up without a build
+      // use core from source, so changes show up without a build
       "@motli/core": resolve(import.meta.dirname, "../core/src/index.ts"),
-      "@motli/labels": resolve(import.meta.dirname, "../cli/src/labels.ts"),
     },
   },
 });

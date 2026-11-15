@@ -1,5 +1,6 @@
 import { shape, TileSet } from "@motli/core";
 import { VolumeView } from "./volumeRegistry";
+import { say } from "../text";
 
 /** Switches boards of 3+ dimensions between flat slices and a volume that can be turned */
 export function ViewControls({
@@ -13,7 +14,11 @@ export function ViewControls({
 }) {
   const layers = shape(board)[2];
   return (
-    <div className="view-controls" role="toolbar" aria-label="Board view">
+    <div
+      className="view-controls"
+      role="toolbar"
+      aria-label={say("view.label")}
+    >
       <div className="segmented">
         {(["flat", "3d"] as const).map((mode) => (
           <button
@@ -22,14 +27,14 @@ export function ViewControls({
             aria-pressed={view.mode === mode}
             onClick={() => setView({ ...view, mode })}
           >
-            {mode === "flat" ? "Flat" : "3D"}
+            {say(mode === "flat" ? "view.flat" : "view.3d")}
           </button>
         ))}
       </div>
       {view.mode === "3d" && (
         <>
           <label className="layer-picker">
-            <span>Layer</span>
+            <span>{say("view.layer")}</span>
             <select
               value={view.focus ?? ""}
               onChange={(e) =>
@@ -40,10 +45,10 @@ export function ViewControls({
                 })
               }
             >
-              <option value="">all</option>
+              <option value="">{say("view.allLayers")}</option>
               {Array.from({ length: layers }, (_, i) => (
                 <option key={i} value={i}>
-                  z {i + 1}
+                  {say("view.layerNumber", { number: i + 1 })}
                 </option>
               ))}
             </select>
@@ -53,9 +58,9 @@ export function ViewControls({
             className="text-button"
             onClick={() => setView({ ...view, reset: view.reset + 1 })}
           >
-            Reset view
+            {say("view.reset")}
           </button>
-          <span className="hint">Drag to turn</span>
+          <span className="hint">{say("view.drag")}</span>
         </>
       )}
     </div>

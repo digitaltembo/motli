@@ -7,11 +7,20 @@ type ReplEventPayloadMap = {
   waiting: null;
   command: [string, string[]];
   unhandledCommand: [string, string[]];
+  /** The game was started again with /replay: the new game */
+  replay: State;
 };
 
 export class Repl extends TypedEventTarget<ReplEventPayloadMap> {
   state: State;
-  constructor(state: State) {
+  /**
+   * @param restart creates the game afresh (the same settings and players, new randomness),
+   *   for /replay once it's over. Without it, /replay is left to the surface
+   */
+  constructor(
+    state: State,
+    private restart?: () => State,
+  ) {
     super();
 
     this.state = state;
@@ -37,6 +46,18 @@ export class Repl extends TypedEventTarget<ReplEventPayloadMap> {
 
     if (handledEvent(this.state, cmd)) {
       this.state = runCommand(this.state, cmd, ...args);
+    } else if (cmd === "replay" && this.restart) {
+      if (this.state.over) {
+        this.state = this.restart();
+        this.dispatchTypedEvent("replay", this.state);
+      } else {
+        this.state = {
+          ...this.state,
+          messages: [],
+          choices: undefined,
+          invalidities: [{ label: "invalid.notOver" }],
+        };
+      }
     } else {
       this.dispatchTypedEvent("unhandledCommand", [cmd, args]);
     }

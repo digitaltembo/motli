@@ -3,12 +3,13 @@
   "version": "0.0.1",
   "scripts": {
     "build": "tsc --build --verbose tsconfig.build.json",
-    "test": "npm run test --workspaces",
+    "test": "npm run test --workspaces --if-present",
     "lint": "eslint --fix && prettier --write .",
     "cli": "npm run start --workspace ts/cli --",
     "verify": "npm run lint && npm run test && npm run build",
     "tui": "npm run start --workspace ts/tui --",
-    "web": "npm run dev --workspace ts/web --"
+    "web": "npm run dev --workspace ts/web --",
+    "app": "npm run dev --workspace ts/tauri --"
   },
   "author": "nolanhhawkins@gmail.com",
   "license": "MIT",
@@ -17,7 +18,8 @@
     "ts/core",
     "ts/cli",
     "ts/tui",
-    "ts/web"
+    "ts/web",
+    "ts/tauri"
   ],
   "devDependencies": {
     "@eslint/js": "^9.32.0",

@@ -235,8 +235,8 @@ export function VolumeBoard({
     return Array.from({ length: blocks }, (_, b) => {
       const first = layout.cells.find(
         (c) =>
-          (c.coords[3] ?? 0) === b &&
-          c.coords.slice(0, 3).every((v) => v === 0),
+          (c.coords[3] ?? 0) === b + (layout.origin[3] ?? 0) &&
+          c.coords.slice(0, 3).every((v, axis) => v === layout.origin[axis]),
       )!;
       const center = first.position.clone().add({
         x: ((w - 1) * SPACING) / 2,
@@ -250,12 +250,16 @@ export function VolumeBoard({
   const focusPlane = useMemo(() => {
     if (focus == null) return undefined;
     const cell = layout.cells.find(
-      (c) => c.coords[2] === focus && c.coords[0] === 0 && c.coords[1] === 0,
+      (c) =>
+        c.coords[2] === focus &&
+        c.coords[0] === layout.origin[0] &&
+        c.coords[1] === layout.origin[1],
     );
     return cell?.position.z;
   }, [focus, layout]);
 
-  const hoverCell = hover != null ? layout.cells[hover] : undefined;
+  const hoverCell =
+    hover != null ? layout.cells.find((c) => c.index === hover) : undefined;
   const AXES = "xyz";
 
   return (

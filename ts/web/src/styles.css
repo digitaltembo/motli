@@ -442,11 +442,26 @@ select {
   display: grid;
   gap: 4px;
 }
-.fields input {
+.fields input,
+.fields select {
   background: var(--bg);
+  color: inherit;
+  font: inherit;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px 10px;
+}
+.fields label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fields label.checkbox input {
+  width: auto;
+}
+.game-description {
+  margin: 0 0 14px;
+  color: var(--muted);
 }
 .form-error {
   color: var(--error);
@@ -876,8 +891,18 @@ details.ice input {
   color: var(--muted);
   font-weight: normal;
 }
-.seat.joined .seat-status {
+.seat.joined .seat-status,
+.seat.computer .seat-status {
   color: var(--accent);
+}
+.seat-computer {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
 }
 .code-box {
   display: grid;
@@ -900,4 +925,154 @@ details.ice input {
   details.ice .pair {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- game editor ---------- */
+.game-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -6px 0 14px;
+}
+.editor.card {
+  max-width: 1180px;
+  height: calc(100% - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  overflow: hidden;
+}
+.editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.editor-head h2 {
+  margin: 0;
+}
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: 14px;
+}
+.code-area {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 20px;
+}
+.gutter {
+  overflow: hidden;
+  padding: 10px 0;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+  border-right: 1px solid var(--line);
+}
+.gutter div {
+  height: 20px;
+  padding: 0 8px 0 12px;
+}
+.gutter .current {
+  color: var(--ink);
+}
+.gutter .problem {
+  color: var(--error);
+  font-weight: 700;
+  box-shadow: 3px 0 0 var(--error) inset;
+}
+textarea.code {
+  border: none;
+  resize: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  line-height: inherit;
+  padding: 10px 12px;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+  outline: none;
+  height: 100%;
+}
+.editor-side {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 0.9rem;
+}
+.editor-side h3 {
+  font-family: var(--display);
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+.editor-side p {
+  margin: 0 0 8px;
+  line-height: 1.45;
+}
+.editor-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.problem-link,
+.suggestion {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 8px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.problem-link {
+  color: var(--error);
+  border-color: color-mix(in srgb, var(--error), transparent 70%);
+}
+.problem-link:hover,
+.suggestion:hover {
+  background: var(--bg);
+}
+.line-ref {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.suggestion code {
+  font-family: var(--mono);
+  font-weight: 700;
+  margin-right: 6px;
+}
+.suggestion span {
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .editor-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(240px, 1fr) auto;
+  }
+  .editor-side {
+    max-height: 40vh;
+  }
+}
+.text-button:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

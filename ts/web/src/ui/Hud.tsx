@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { help } from "@motli/labels";
 import { sound } from "../audio/sound";
 import { isSpelling } from "../game/model";
-import { GAMES } from "../game/setup";
 import { Game } from "../game/useGame";
 import { Skin, SKINS } from "./skins";
+import { say, sayNodes } from "../text";
 
-const gameName = (id?: string) =>
-  GAMES.find((g) => g.id === id)?.name ?? id ?? "";
+const gameName = (state: Game["state"]) => state.info?.name ?? state.game ?? "";
 
 function formatTime(seconds: number) {
   return `${Math.floor(seconds / 60)}:${`${seconds % 60}`.padStart(2, "0")}`;
@@ -32,32 +30,35 @@ export function TopBar({
         <span className="logo" aria-hidden="true">
           m
         </span>
-        <span className="game-name">{gameName(state.game)}</span>
+        <span className="game-name">{gameName(state)}</span>
         {game.timeLeft != null && (
           <span className={`timer ${game.timeLeft <= 10 ? "urgent" : ""}`}>
             {formatTime(game.timeLeft)}
           </span>
         )}
       </div>
-      <div className="scores" aria-label="Scores">
+      <div className="scores" aria-label={say("top.scores")}>
         {state.players ? (
           state.players.map((p, i) => (
             <span
               key={p.name}
               className={`score ${i === state.turn && !state.over && !state.simultaneous ? "current" : ""}`}
             >
-              {p.name} <b>{p.score.value}</b>
+              {sayNodes("top.playerScore", {
+                name: p.name,
+                score: <b>{p.score.value}</b>,
+              })}
             </span>
           ))
         ) : (
           <span className="score">
-            score <b>{state.score.value}</b>
+            {sayNodes("top.score", { score: <b>{state.score.value}</b> })}
           </span>
         )}
       </div>
       <div className="controls">
         <label className="skin-picker">
-          <span className="visually-hidden">Theme</span>
+          <span className="visually-hidden">{say("top.theme")}</span>
           <select
             id="skin"
             value={skin}
@@ -73,7 +74,7 @@ export function TopBar({
         <button
           className="icon-button"
           aria-pressed={muted}
-          title={muted ? "Turn sound on" : "Mute"}
+          title={say(muted ? "top.unmute" : "top.mute")}
           onClick={() => {
             sound.setMuted(!muted);
             setMuted(!muted);
@@ -86,13 +87,13 @@ export function TopBar({
         </button>
         <button
           className="icon-button"
-          title="How to play"
+          title={say("top.help")}
           onClick={game.toggleHelp}
         >
           ?
         </button>
         <button className="text-button" onClick={onNewGame}>
-          New game
+          {say("top.newGame")}
         </button>
       </div>
     </header>
@@ -142,7 +143,7 @@ export function CommandBar({ game }: { game: Game }) {
                 key={i}
                 type="button"
                 className="tray-tile"
-                title="Take this letter out"
+                title={say("command.takeOut")}
                 onClick={() => game.removeSegment(i)}
               >
                 {seg.text.toUpperCase()}
@@ -156,21 +157,28 @@ export function CommandBar({ game }: { game: Game }) {
         {!input && (
           <span className="placeholder">
             {game.waitingFor && pending.length === 0
-              ? `Waiting for ${game.waitingFor}…`
+              ? say("command.waitingFor", { name: game.waitingFor })
               : pending.length > 0
-                ? `${pending.length} tile${pending.length > 1 ? "s" : ""} placed. Press Enter or Play.`
-                : game.mode === "place"
-                  ? "Type a word, or drag tiles onto the board"
-                  : game.mode === "select"
-                    ? "Drag from a word's first letter to its last"
-                    : "Type, or tap tiles, to spell a word"}
+                ? say("command.placed", { count: pending.length })
+                : say(
+                    game.mode === "place"
+                      ? "command.place"
+                      : game.mode === "select"
+                        ? "command.select"
+                        : "command.spell",
+                  )}
           </span>
         )}
       </div>
       <div className="actions">
         {pending.length > 0 && (
           <button className="text-button" onClick={game.recall}>
-            Recall
+            {say("command.recall")}
+          </button>
+        )}
+        {state.over && (
+          <button className="text-button" onClick={game.replay}>
+            {say("command.replay")}
           </button>
         )}
         {game.canShuffle && (
@@ -178,7 +186,7 @@ export function CommandBar({ game }: { game: Game }) {
             className="text-button"
             onClick={() => game.command("/shuffle")}
           >
-            Shuffle
+            {say("command.shuffle")}
           </button>
         )}
         <button
@@ -186,7 +194,7 @@ export function CommandBar({ game }: { game: Game }) {
           disabled={!canPlay || state.over || game.waitingFor != null}
           onClick={game.submit}
         >
-          {pending.length > 0 && !input ? "Play" : "Enter"}
+          {say(pending.length > 0 && !input ? "command.play" : "command.enter")}
         </button>
       </div>
     </footer>
@@ -206,7 +214,10 @@ export function SidePanel({ game }: { game: Game }) {
         <div className="counts">
           {table.counts.map((c) => (
             <span key={c.title} className="count">
-              <b>{c.count}</b> {c.title}
+              {sayNodes("side.count", {
+                count: <b>{c.count}</b>,
+                title: c.title,
+              })}
             </span>
           ))}
         </div>
@@ -236,16 +247,15 @@ export function SidePanel({ game }: { game: Game }) {
           <div className="choices">
             {state.choices!.map((choice, i) => (
               <button key={choice.input} onClick={() => game.choose(i)}>
-                <b>{i + 1}</b> {choice.input}
+                {sayNodes("side.choice", {
+                  number: <b>{i + 1}</b>,
+                  choice: choice.input,
+                })}
               </button>
             ))}
           </div>
         )}
-        {state.over && (
-          <p className="log-message">
-            Game over. Start a new game from the top bar.
-          </p>
-        )}
+        {state.over && <p className="log-message">{say("side.gameOver")}</p>}
         <div ref={end} />
       </div>
     </aside>
@@ -253,28 +263,25 @@ export function SidePanel({ game }: { game: Game }) {
 }
 
 export function HelpPanel({ game }: { game: Game }) {
-  const text = help(game.state.game).replace(
-    "Commands: /help, /exit",
-    "Commands: /help, /new",
-  );
+  const text = [game.state.info?.instructions, say("help.commands")]
+    .filter(Boolean)
+    .join("\n\n");
   return (
     <div className="overlay" onClick={game.toggleHelp}>
       <div
         className="card help"
         role="dialog"
-        aria-label="How to play"
+        aria-label={say("top.help")}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2>How to play {gameName(game.state.game)}</h2>
+        <h2>{say("help.title", { game: gameName(game.state) })}</h2>
         <pre>{text}</pre>
         <p className="hint">
-          Typing works anywhere: letters, Enter to play, Backspace, Esc to clear
-          or recall tiles, ↑/↓ for earlier inputs.
-          {game.mode === "place" &&
-            " Or drag tiles onto the board and press Play."}
+          {say("help.typing")}
+          {game.mode === "place" && say("help.drag")}
         </p>
         <button className="play-button" onClick={game.toggleHelp}>
-          Got it
+          {say("help.gotIt")}
         </button>
       </div>
     </div>
@@ -290,12 +297,16 @@ export function HandOver({
 }) {
   return (
     <div className="overlay">
-      <div className="card handover" role="dialog" aria-label="Next player">
-        <p className="eyebrow">Next turn</p>
-        <h2>Pass to {name}</h2>
-        <p>Your tiles stay hidden until you're ready.</p>
+      <div
+        className="card handover"
+        role="dialog"
+        aria-label={say("handOver.label")}
+      >
+        <p className="eyebrow">{say("handOver.eyebrow")}</p>
+        <h2>{say("handOver.title", { name })}</h2>
+        <p>{say("handOver.hidden")}</p>
         <button className="play-button" autoFocus onClick={onReveal}>
-          I'm {name}: show my tiles
+          {say("handOver.reveal", { name })}
         </button>
       </div>
     </div>

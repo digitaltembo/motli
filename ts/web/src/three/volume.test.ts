@@ -1,5 +1,12 @@
 import test, { suite, TestContext } from "node:test";
-import { BasicDictionary, scrabble, Tile, TileSet } from "@motli/core";
+import {
+  BasicDictionary,
+  wordRush,
+  indexAt,
+  gridWords,
+  Tile,
+  TileSet,
+} from "@motli/core";
 import { Matrix4, Ray, Vector3 } from "three";
 import { isVolume, pickCell, SPACING, volumeLayout } from "./volume";
 
@@ -12,11 +19,37 @@ const bag = new TileSet(
     .map((l) => new Tile([l])),
 );
 const board = (dimensions: number) =>
-  scrabble(dict, bag.clone(), { dimensions, size: 5 }).tileSets.find(
+  gridWords(dict, bag.clone(), { dimensions, size: 5 }).tileSets.find(
     (s) => s.name === "board",
   )!;
 
 suite("volumes", () => {
+  test("a cropped board (wordrush') only shows the cells around its tiles", (t: TestContext) => {
+    const grid = wordRush(dict, bag.clone(), {
+      dimensions: 3,
+      gridSize: 15,
+    }).tileSets.find((s) => s.name === "grid")!;
+    // empty: the middle, at least 5 cells along each side
+    let layout = volumeLayout(grid);
+    t.assert.deepStrictEqual(layout.sizes, [5, 5, 5]);
+    t.assert.deepStrictEqual(layout.origin, [5, 5, 5]);
+    t.assert.strictEqual(layout.cells.length, 125);
+    // a word along x, from 3 to 7: 2 cells of margin around it
+    for (let x = 3; x <= 7; x++) {
+      grid.tiles[indexAt(grid, [x, 7, 7])] = new Tile(["a"]);
+    }
+    layout = volumeLayout(grid);
+    t.assert.deepStrictEqual(layout.origin, [1, 5, 5]);
+    t.assert.deepStrictEqual(layout.sizes, [9, 5, 5]);
+    t.assert.deepStrictEqual(
+      layout.axes[0].labels.map((l) => l.text),
+      ["2", "3", "4", "5", "6", "7", "8", "9", "10"],
+    );
+    // centered, as uncropped cubes are
+    const middle = layout.cells.find((c) => c.coords.join() === "5,7,7")!;
+    t.assert.ok(middle.position.length() < 1e-9);
+  });
+
   test("lays a 3d board out as a cube centered on the origin", (t: TestContext) => {
     const b = board(3);
     t.assert.ok(isVolume(b));

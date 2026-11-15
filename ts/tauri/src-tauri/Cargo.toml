@@ -1,0 +1,18 @@
+[package]
+name = "motli"
+version = "0.0.1"
+description = "Every possible tile-based word game"
+license = "MIT"
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+# the mobile apps load the game as a library; the desktop app runs it from main.rs
+name = "motli_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.7.4", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.5", features = [] }

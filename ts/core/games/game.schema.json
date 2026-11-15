@@ -1,0 +1,3336 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://motli.dev/game.schema.json",
+  "title": "motli game, file format version 1",
+  "description": "A word game, defined completely in one file: what's on the table, who plays when, what a turn consists of, and how it ends. Generated from the components by `npm run games -w @motli/core`; see README.md and COMPONENTS.md",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "description",
+    "turn"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "description": "The version of the game file format this game is written in. This schema is for version 1",
+      "const": 1
+    },
+    "id": {
+      "description": "How the game is chosen, e.g. -g gridwords; the file's name without .yaml",
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "name": {
+      "description": "What the game is called",
+      "type": "string"
+    },
+    "description": {
+      "description": "A sentence or two on what the game is",
+      "type": "string",
+      "minLength": 1
+    },
+    "players": {
+      "description": "How many can play",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "description": "Fewest players",
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "max": {
+          "description": "Most players (1: only alone)",
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      }
+    },
+    "options": {
+      "description": "Settings players choose when starting a game, used in parameters as $name",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/option"
+      }
+    },
+    "turns": {
+      "description": "Who plays when",
+      "type": "object",
+      "properties": {
+        "start": {
+          "description": "What happens as each player's turn starts (when taking turns)",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "flip": {
+                  "description": "As each turn starts, a tile is turned face up from the bag into the pool",
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/components/start/flip"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {
+                "description": "A component under another name, saying which it is with `use`",
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/components/start/flip"
+                      },
+                      {
+                        "required": [
+                          "use"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "order": {
+          "description": "rotate: players take turns, one after another (the default). together: everyone plays at once, each at their own screen, online",
+          "enum": [
+            "rotate",
+            "together"
+          ],
+          "default": "rotate"
+        }
+      },
+      "additionalProperties": false
+    },
+    "turn": {
+      "description": "What a turn consists of",
+      "type": "object",
+      "properties": {
+        "instead": {
+          "description": "What a player can do instead of playing, using up their turn",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "swap": {
+                  "description": "/swap <letters>: trade tiles from the rack for new ones from the bag, using up the turn",
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/components/instead/swap"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pass": {
+                  "description": "/pass: skip your turn",
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/components/instead/pass"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {
+                "description": "A component under another name, saying which it is with `use`",
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/components/instead/swap"
+                      },
+                      {
+                        "required": [
+                          "use"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/components/instead/pass"
+                      },
+                      {
+                        "required": [
+                          "use"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "play": {
+          "description": "Playing a word, in the order it happens",
+          "type": "object",
+          "properties": {
+            "make": {
+              "description": "How a play's word is made: exactly one component",
+              "type": "object",
+              "properties": {
+                "place": {
+                  "description": "Place a word on a board with tiles from a rack, as '<word> [position]'. Without a position, the places it fits (passing the checks) are offered",
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/components/make/place"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "trace": {
+                  "description": "Type a word traced through adjacent tiles on a grid",
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/components/make/trace"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "spell": {
+                  "description": "Type a word spelled with a set of letters",
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/components/make/spell"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "guess": {
+                  "description": "Type a guess of the secret word into the next row of the guess grid",
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/components/make/guess"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "anagram": {
+                  "description": "Claim a word made from pool tiles, or grow a word already claimed by rearranging it with pool tiles, as '<word> [<word it grows>]'",
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/components/make/anagram"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "mark-line": {
+                  "description": "Mark a straight line of letters in a grid (across, down or diagonally) by typing the cells it starts and ends at",
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/components/make/mark-line"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {
+                "description": "A component under another name, saying which it is with `use`",
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/components/make/place"
+                      },
+                      {
+                        "required": [
+                          "use"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/components/make/trace"
+                      },
+                      {
+                        "required": [
+                          "use"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/components/make/spell"
+                      },
+                      {
+                        "required": [
+                          "use"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/components/make/guess"
+                      },
+                      {
+                        "required": [
+                          "use"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/components/make/anagram"
+                      },
+                      {
+                        "required": [
+                          "use"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/components/make/mark-line"
+                      },
+                      {
+                        "required": [
+                          "use"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "minProperties": 1,
+              "maxProperties": 1
+            },
+            "check": {
+              "description": "What a play must satisfy, in order; the first it fails is the error shown",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "real-words": {
+                      "description": "Every word a play forms must be in the dictionary",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/check/real-words"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "min-length": {
+                      "description": "Words must be at least so long",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/check/min-length"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "connected": {
+                      "description": "A placed word must touch the tiles already on the board; the first must cover the board's start cell, if it has one",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/check/connected"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "whole-grid": {
+                      "description": "After each play, the whole board must be one connected group of real words",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/check/whole-grid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "uses-letter": {
+                      "description": "Every word must use a letter",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/check/uses-letter"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "not-repeated": {
+                      "description": "Each player can play each word once",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/check/not-repeated"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hidden-word": {
+                      "description": "A marked line must be one of the words hidden in the grid",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/check/hidden-word"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": {
+                    "description": "A component under another name, saying which it is with `use`",
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/check/real-words"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/check/min-length"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/check/connected"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/check/whole-grid"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/check/uses-letter"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/check/not-repeated"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/check/hidden-word"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "score": {
+              "description": "How a play scores",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "letter-values": {
+                      "description": "Each word a placed play forms scores its letters' values, with the board's bonus cells",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/score/letter-values"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "by-length": {
+                      "description": "Score words by their length",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/score/by-length"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "per-word": {
+                      "description": "Every word scores the same",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/score/per-word"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "tiles-owned": {
+                      "description": "Each player's score is the number of tiles in the words they hold",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/score/tiles-owned"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": {
+                    "description": "A component under another name, saying which it is with `use`",
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/score/letter-values"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/score/by-length"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/score/per-word"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/score/tiles-owned"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "then": {
+              "description": "What follows a play (e.g. refilling the rack)",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "refill": {
+                      "description": "Draw tiles to fill the rack back up",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/then/refill"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "mark-letters": {
+                      "description": "Mark each letter of a guess, and its key: right letter in the right place, in the secret word elsewhere, or not in it",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/then/mark-letters"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "mark-found": {
+                      "description": "Color a found hidden word in the grid and the list",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/then/mark-found"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rank": {
+                      "description": "Ranks by the share of the puzzle's points earned, shown as words are found",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/then/rank"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": {
+                    "description": "A component under another name, saying which it is with `use`",
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/then/refill"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/then/mark-letters"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/then/mark-found"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/then/rank"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "commit": {
+              "description": "How plays are committed, when they aren't as they're entered (e.g. WordRush' /draw)",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "draw": {
+                      "description": "Plays stay on the board, unscored, until /draw: once the hand is empty and the grid valid, everyone draws a tile; drawing when the tiles run out wins",
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/components/commit/draw"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": {
+                    "description": "A component under another name, saying which it is with `use`",
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/components/commit/draw"
+                          },
+                          {
+                            "required": [
+                              "use"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "make"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "play"
+      ]
+    },
+    "table": {
+      "description": "The tiles and boards set out before play",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "bag": {
+              "description": "The tiles the game is played with, face down, to draw from",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/table/bag"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "board": {
+              "description": "An empty board of cells to place tiles on, with bonus cells",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/table/board"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rack": {
+              "description": "Each player's tiles to play from",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/table/rack"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dealt-grid": {
+              "description": "A square grid (or cube, or more dimensions) of tiles drawn at random from the tile set, face up. A grid with more cells than the tile set has tiles reuses them, as dice would",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/table/dealt-grid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pool": {
+              "description": "Tiles face up in the middle of the table, for anyone to use",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/table/pool"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "letter-puzzle": {
+              "description": "A set of distinct letters, one of them the center, chosen so that there are plenty of words to find",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/table/letter-puzzle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "hidden-words": {
+              "description": "A grid of letters with words hidden in it, and the list of words to find",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/table/hidden-words"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "secret-word": {
+              "description": "A word chosen at random and kept hidden, for players to guess",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/table/secret-word"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "guess-grid": {
+              "description": "Rows to write guesses of the secret word in, one per guess, and a keyboard showing what's known about each letter",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/table/guess-grid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": {
+            "description": "A component under another name, saying which it is with `use`",
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/table/bag"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/table/board"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/table/rack"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/table/dealt-grid"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/table/pool"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/table/letter-puzzle"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/table/hidden-words"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/table/secret-word"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/table/guess-grid"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "anytime": {
+      "description": "Commands that don't use up a turn",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "shuffle": {
+              "description": "/shuffle: shuffle your tiles",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/anytime/shuffle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "flip": {
+              "description": "/flip (or an empty line): turn a tile face up from the bag into the pool, unless tiles are flipped as each turn starts",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/anytime/flip"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lift": {
+              "description": "/lift <position> [count]: take tiles back from the grid into the hand",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/anytime/lift"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "swap": {
+              "description": "/swap <letter>: put a tile back, drawing more in exchange",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/anytime/swap"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "words": {
+              "description": "/words: list the words you've found",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/anytime/words"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "count-hint": {
+              "description": "/hint: count the words left, by their first two letters",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/anytime/count-hint"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "start-hint": {
+              "description": "/hint: highlight the first letter of a hidden word not yet found",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/anytime/start-hint"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "end": {
+              "description": "/end: finish the game now",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/anytime/end"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": {
+            "description": "A component under another name, saying which it is with `use`",
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/anytime/shuffle"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/anytime/flip"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/anytime/lift"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/anytime/swap"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/anytime/words"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/anytime/count-hint"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/anytime/start-hint"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/anytime/end"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "end": {
+      "description": "How the game ends, and what happens when it does",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "out-of-tiles": {
+              "description": "The game ends when a player uses their last tile with the bag empty; the others' leftover tiles go to them",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/end/out-of-tiles"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "idle-turns": {
+              "description": "With several players, the game ends when every player goes some turns in a row without playing (passing or swapping)",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/end/idle-turns"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "time-limit": {
+              "description": "The game ends once time runs out; plays entered late don't count",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/end/time-limit"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "all-found": {
+              "description": "The game ends once every word there is to find (a puzzle's answers, or the words hidden in a grid) is found; ending early shows what was missed",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/end/all-found"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "solved": {
+              "description": "The game ends when the secret word is guessed, scoring a point for each row left, and one for the row it was guessed in",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/end/solved"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "out-of-guesses": {
+              "description": "The game ends, lost, when every row of the guess grid is used",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/end/out-of-guesses"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "leftovers": {
+              "description": "When the game ends, the value of the tiles left in each player's rack is taken off their score",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/components/end/leftovers"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": {
+            "description": "A component under another name, saying which it is with `use`",
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/end/out-of-tiles"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/end/idle-turns"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/end/time-limit"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/end/all-found"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/end/solved"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/end/out-of-guesses"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/components/end/leftovers"
+                  },
+                  {
+                    "required": [
+                      "use"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "instructions": {
+      "description": "How to play, replacing the instructions derived from the components",
+      "type": "string"
+    },
+    "notes": {
+      "description": "Extra lines added to the derived instructions",
+      "type": "string"
+    }
+  },
+  "definitions": {
+    "components": {
+      "table": {
+        "bag": {
+          "description": "The tiles the game is played with, face down, to draw from",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "bag"
+            },
+            "name": {
+              "description": "Name of the tile set",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "title": {
+              "description": "What it's called",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "shuffle": {
+              "description": "Shuffle the tiles first (for games that take them in order)",
+              "default": false,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "board": {
+          "description": "An empty board of cells to place tiles on, with bonus cells",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "board"
+            },
+            "name": {
+              "description": "Name of the tile set",
+              "default": "board",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "size": {
+              "description": "Cells along each side (odd, for boards with a center); ignored for drawn layouts",
+              "default": 15,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "dimensions": {
+              "description": "Number of dimensions: 2 for a flat board, 3 for a cube...",
+              "default": 2,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "layout": {
+              "description": "Bonus cells: \"standard\" (scaled to the board's size and dimensions), \"alternate\" (15 by 15 only), \"diamond\" (11 by 11 only, with quadruple word squares in the corners), \"none\", or drawn as text, a line per row, with \".\" for plain cells and bonus symbols (d t D T) elsewhere",
+              "default": "none",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "mirror": {
+              "description": "Whether a drawn layout is the top left quarter of the board (up to and including the middle), mirrored to make the rest",
+              "default": false,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "bonuses": {
+              "description": "What bonus symbols do, added to or replacing the standard d (DL, letter x2), t (TL, letter x3), D (DW, word x2) and T (TW, word x3): e.g. {q: {letter: 4, label: QL, kind: 2}}. kind (1 to 4) is the color, and each kind does one thing",
+              "default": {}
+            },
+            "start": {
+              "description": "A cell the first word must cover",
+              "default": "none",
+              "anyOf": [
+                {
+                  "enum": [
+                    "center",
+                    "none"
+                  ]
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "title": {
+              "description": "What it's called",
+              "default": "board",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "each-player": {
+              "description": "Give each player their own (e.g. wordrush' grids)",
+              "default": false,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "crop": {
+              "description": "Only show the part of the board in use",
+              "default": false,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "rack": {
+          "description": "Each player's tiles to play from",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "rack"
+            },
+            "name": {
+              "description": "Name of the tile set",
+              "default": "hand",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "size": {
+              "description": "How many tiles it holds; null for a hand that holds any number",
+              "default": 7,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "deal": {
+              "description": "Tiles drawn at the start (the size, by default), or by number of players, e.g. {1-4: 21, 5-6: 15, 7+: 11}",
+              "default": null
+            },
+            "from": {
+              "description": "Where tiles are drawn from",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "title": {
+              "description": "What it's called",
+              "default": "rack",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "sorted": {
+              "description": "Show the tiles in alphabetical order",
+              "default": false,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "dealt-grid": {
+          "description": "A square grid (or cube, or more dimensions) of tiles drawn at random from the tile set, face up. A grid with more cells than the tile set has tiles reuses them, as dice would",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "dealt-grid"
+            },
+            "name": {
+              "description": "Name of the tile set",
+              "default": "board",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "size": {
+              "description": "Tiles along each side",
+              "default": 4,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "dimensions": {
+              "description": "Number of dimensions: 2 for a square grid, 3 for a cube...",
+              "default": 2,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "qu": {
+              "description": "Turn \"q\" tiles into \"qu\", since a lone q is nearly unplayable",
+              "default": true,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "pool": {
+          "description": "Tiles face up in the middle of the table, for anyone to use",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "pool"
+            },
+            "name": {
+              "description": "Name of the tile set",
+              "default": "pool",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "title": {
+              "description": "What it's called",
+              "default": "pool",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "letter-puzzle": {
+          "description": "A set of distinct letters, one of them the center, chosen so that there are plenty of words to find",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "letter-puzzle"
+            },
+            "name": {
+              "description": "Name of the tile set",
+              "default": "letters",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "letters": {
+              "description": "How many distinct letters",
+              "default": 7,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "min-answers": {
+              "description": "Fewest words a puzzle may have",
+              "default": 15,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "exclude-s": {
+              "description": "Leave out \"s\", which makes plurals of everything",
+              "default": true,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "given": {
+              "description": "Specific letters to use, center first, instead of a random puzzle",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "hidden-words": {
+          "description": "A grid of letters with words hidden in it, and the list of words to find",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "hidden-words"
+            },
+            "size": {
+              "description": "Width and height of the grid (at most 26)",
+              "default": 12,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "count": {
+              "description": "How many words to hide",
+              "default": 10,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "min-length": {
+              "description": "Shortest hidden word",
+              "default": 4,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "max-length": {
+              "description": "Longest hidden word",
+              "default": 8,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "diagonals": {
+              "description": "Whether words can run diagonally",
+              "default": true,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "backwards": {
+              "description": "Whether words can run backwards",
+              "default": true,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "words": {
+              "description": "Specific words to hide, instead of random ones",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "secret-word": {
+          "description": "A word chosen at random and kept hidden, for players to guess",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "secret-word"
+            },
+            "length": {
+              "description": "How many letters it has",
+              "default": 5,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "answer": {
+              "description": "A specific word, instead of a random one",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "guess-grid": {
+          "description": "Rows to write guesses of the secret word in, one per guess, and a keyboard showing what's known about each letter",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "guess-grid"
+            },
+            "rows": {
+              "description": "How many guesses there are",
+              "default": 6,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "keyboard": {
+              "description": "Rows of keys",
+              "default": [
+                "qwertyuiop",
+                "asdfghjkl",
+                "zxcvbnm"
+              ],
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "start": {
+        "flip": {
+          "description": "As each turn starts, a tile is turned face up from the bag into the pool",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "flip"
+            },
+            "from": {
+              "description": "Face down tiles",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "to": {
+              "description": "Where they're flipped to",
+              "default": "pool",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "make": {
+        "place": {
+          "description": "Place a word on a board with tiles from a rack, as '<word> [position]'. Without a position, the places it fits (passing the checks) are offered",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "place"
+            },
+            "from": {
+              "description": "The rack tiles come from",
+              "default": "hand",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "to": {
+              "description": "The board they go on",
+              "default": "board",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "lines": {
+              "description": "Which ways words run on a 2d board: any of across, down, diagonal-down, diagonal-up (default across and down). On bigger boards, words run along every axis",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "diagonals": {
+              "description": "Whether words also run diagonally (on a 2d board), adding diagonal-down and diagonal-up to the lines",
+              "default": false,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "center-first": {
+              "description": "Put a first word typed without a position in the middle of the board",
+              "default": false,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "max-choices": {
+              "description": "Most places to offer when a word fits in several",
+              "default": 9,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "trace": {
+          "description": "Type a word traced through adjacent tiles on a grid",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "trace"
+            },
+            "on": {
+              "description": "The grid",
+              "default": "board",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "diagonals": {
+              "description": "Whether diagonal tiles count as adjacent",
+              "default": true,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "reuse": {
+              "description": "Whether a tile can be used more than once in a word (though not twice in a row)",
+              "default": false,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "spell": {
+          "description": "Type a word spelled with a set of letters",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "spell"
+            },
+            "from": {
+              "description": "The letters to spell with",
+              "default": "letters",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "reuse": {
+              "description": "Whether a letter can be used any number of times in a word",
+              "default": true,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "guess": {
+          "description": "Type a guess of the secret word into the next row of the guess grid",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "guess"
+            }
+          },
+          "additionalProperties": false
+        },
+        "anagram": {
+          "description": "Claim a word made from pool tiles, or grow a word already claimed by rearranging it with pool tiles, as '<word> [<word it grows>]'",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "anagram"
+            },
+            "pool": {
+              "description": "The face up tiles",
+              "default": "pool",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "steal": {
+              "description": "Whether other players' words can be grown (stolen), not just your own",
+              "default": true,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "mark-line": {
+          "description": "Mark a straight line of letters in a grid (across, down or diagonally) by typing the cells it starts and ends at",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "mark-line"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "check": {
+        "real-words": {
+          "description": "Every word a play forms must be in the dictionary",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "real-words"
+            }
+          },
+          "additionalProperties": false
+        },
+        "min-length": {
+          "description": "Words must be at least so long",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "min-length"
+            },
+            "length": {
+              "description": "Fewest letters a word can have",
+              "default": 3,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "connected": {
+          "description": "A placed word must touch the tiles already on the board; the first must cover the board's start cell, if it has one",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "connected"
+            }
+          },
+          "additionalProperties": false
+        },
+        "whole-grid": {
+          "description": "After each play, the whole board must be one connected group of real words",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "whole-grid"
+            }
+          },
+          "additionalProperties": false
+        },
+        "uses-letter": {
+          "description": "Every word must use a letter",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "uses-letter"
+            },
+            "letter": {
+              "description": "The letter, or \"center\" for the puzzle's center letter",
+              "default": "center",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "not-repeated": {
+          "description": "Each player can play each word once",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "not-repeated"
+            }
+          },
+          "additionalProperties": false
+        },
+        "hidden-word": {
+          "description": "A marked line must be one of the words hidden in the grid",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "hidden-word"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "score": {
+        "letter-values": {
+          "description": "Each word a placed play forms scores its letters' values, with the board's bonus cells",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "letter-values"
+            },
+            "bingo": {
+              "description": "Extra points for playing this many tiles at once, e.g. {tiles: 7, points: 50}",
+              "default": null
+            }
+          },
+          "additionalProperties": false
+        },
+        "by-length": {
+          "description": "Score words by their length",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "by-length"
+            },
+            "table": {
+              "description": "Points by length, e.g. {\"3\": 1, \"5\": 2, \"8+\": 11}; \"length\" scores the word's length",
+              "default": {
+                "3": 1,
+                "4": 1,
+                "5": 2,
+                "6": 3,
+                "7": 5,
+                "8+": 11
+              }
+            },
+            "every-letter-bonus": {
+              "description": "Extra points for a word using every letter of the puzzle",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "shared": {
+              "description": "With several players playing at once: whether words found by more than one player still score, or cancel out at the end",
+              "default": "score",
+              "anyOf": [
+                {
+                  "enum": [
+                    "score",
+                    "cancel"
+                  ]
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "per-word": {
+          "description": "Every word scores the same",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "per-word"
+            },
+            "points": {
+              "description": "Points for each word",
+              "default": 1,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "tiles-owned": {
+          "description": "Each player's score is the number of tiles in the words they hold",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "tiles-owned"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "then": {
+        "refill": {
+          "description": "Draw tiles to fill the rack back up",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "refill"
+            },
+            "rack": {
+              "description": "The rack",
+              "default": "hand",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "from": {
+              "description": "Where tiles are drawn from",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "mark-letters": {
+          "description": "Mark each letter of a guess, and its key: right letter in the right place, in the secret word elsewhere, or not in it",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "mark-letters"
+            }
+          },
+          "additionalProperties": false
+        },
+        "mark-found": {
+          "description": "Color a found hidden word in the grid and the list",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "mark-found"
+            }
+          },
+          "additionalProperties": false
+        },
+        "rank": {
+          "description": "Ranks by the share of the puzzle's points earned, shown as words are found",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "rank"
+            },
+            "ranks": {
+              "description": "Each rank's name, and the share of the most points possible it takes (0 to 1), from lowest to highest",
+              "default": {
+                "starter": 0,
+                "novice": 0.02,
+                "apprentice": 0.05,
+                "regular": 0.1,
+                "skilled": 0.2,
+                "adept": 0.3,
+                "expert": 0.45,
+                "master": 0.6,
+                "wordsmith": 0.75
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "commit": {
+        "draw": {
+          "description": "Plays stay on the board, unscored, until /draw: once the hand is empty and the grid valid, everyone draws a tile; drawing when the tiles run out wins",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "draw"
+            },
+            "hand": {
+              "description": "Players' hands",
+              "default": "hand",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "bag": {
+              "description": "Where tiles are drawn from",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "instead": {
+        "swap": {
+          "description": "/swap <letters>: trade tiles from the rack for new ones from the bag, using up the turn",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "swap"
+            },
+            "from": {
+              "description": "The rack",
+              "default": "hand",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "to": {
+              "description": "The bag",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "min-in-bag": {
+              "description": "Fewest tiles the bag must hold to swap",
+              "default": 7,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "pass": {
+          "description": "/pass: skip your turn",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "pass"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "anytime": {
+        "shuffle": {
+          "description": "/shuffle: shuffle your tiles",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "shuffle"
+            },
+            "set": {
+              "description": "The tiles to shuffle",
+              "default": "hand",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "keep-first": {
+              "description": "Leave the first tile where it is (e.g. a puzzle's center letter)",
+              "default": false,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "flip": {
+          "description": "/flip (or an empty line): turn a tile face up from the bag into the pool, unless tiles are flipped as each turn starts",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "flip"
+            },
+            "from": {
+              "description": "Face down tiles",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "to": {
+              "description": "Where they're flipped to",
+              "default": "pool",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "lift": {
+          "description": "/lift <position> [count]: take tiles back from the grid into the hand",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "lift"
+            },
+            "from": {
+              "description": "The grid",
+              "default": "grid",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "to": {
+              "description": "The hand",
+              "default": "hand",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "swap": {
+          "description": "/swap <letter>: put a tile back, drawing more in exchange",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "swap"
+            },
+            "hand": {
+              "description": "The hand",
+              "default": "hand",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "bag": {
+              "description": "Where tiles go back to",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "cost": {
+              "description": "Tiles drawn in exchange",
+              "default": 3,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "words": {
+          "description": "/words: list the words you've found",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "words"
+            }
+          },
+          "additionalProperties": false
+        },
+        "count-hint": {
+          "description": "/hint: count the words left, by their first two letters",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "count-hint"
+            }
+          },
+          "additionalProperties": false
+        },
+        "start-hint": {
+          "description": "/hint: highlight the first letter of a hidden word not yet found",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "start-hint"
+            }
+          },
+          "additionalProperties": false
+        },
+        "end": {
+          "description": "/end: finish the game now",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "end"
+            },
+            "doc": {
+              "description": "What /end is described as",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "end": {
+        "out-of-tiles": {
+          "description": "The game ends when a player uses their last tile with the bag empty; the others' leftover tiles go to them",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "out-of-tiles"
+            },
+            "hand": {
+              "description": "Players' racks",
+              "default": "hand",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "bag": {
+              "description": "The bag",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "idle-turns": {
+          "description": "With several players, the game ends when every player goes some turns in a row without playing (passing or swapping)",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "idle-turns"
+            },
+            "rounds": {
+              "description": "Turns in a row each player goes without playing",
+              "default": 2,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "when": {
+              "description": "Only once the bag is empty, or any time",
+              "default": "always",
+              "anyOf": [
+                {
+                  "enum": [
+                    "always",
+                    "bag-empty"
+                  ]
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "bag": {
+              "description": "The bag",
+              "default": "bag",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "time-limit": {
+          "description": "The game ends once time runs out; plays entered late don't count",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "time-limit"
+            },
+            "seconds": {
+              "description": "Seconds to play; 0 for no limit",
+              "default": 180,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "all-found": {
+          "description": "The game ends once every word there is to find (a puzzle's answers, or the words hidden in a grid) is found; ending early shows what was missed",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "all-found"
+            }
+          },
+          "additionalProperties": false
+        },
+        "solved": {
+          "description": "The game ends when the secret word is guessed, scoring a point for each row left, and one for the row it was guessed in",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "solved"
+            }
+          },
+          "additionalProperties": false
+        },
+        "out-of-guesses": {
+          "description": "The game ends, lost, when every row of the guess grid is used",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "out-of-guesses"
+            }
+          },
+          "additionalProperties": false
+        },
+        "leftovers": {
+          "description": "When the game ends, the value of the tiles left in each player's rack is taken off their score",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "The component, when it's under another name",
+              "const": "leftovers"
+            },
+            "rack": {
+              "description": "Players' racks",
+              "default": "hand",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "optionRef": {
+      "description": "The value of one of the game's options",
+      "type": "string",
+      "pattern": "^\\$[a-zA-Z][\\w-]*$"
+    },
+    "option": {
+      "type": "object",
+      "required": [
+        "label",
+        "default"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "Shown next to the setting",
+          "type": "string"
+        },
+        "description": {
+          "description": "Longer explanation, for command line help",
+          "type": "string"
+        },
+        "default": {
+          "type": [
+            "number",
+            "boolean",
+            "string"
+          ]
+        },
+        "min": {
+          "description": "For numbers",
+          "type": "number"
+        },
+        "max": {
+          "description": "For numbers",
+          "type": "number"
+        },
+        "step": {
+          "description": "For numbers",
+          "type": "number"
+        },
+        "choices": {
+          "description": "For settings picked from a list; must include the default",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "default-for": {
+          "description": "Defaults that depend on another option's value: by the other option, then by its value, which is a number, a range (3-5, or 3+ for 3 and up) or a choice. E.g. dimensions: { 3+: 5 } for a smaller board with 3 or more dimensions",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "boolean",
+                "string"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

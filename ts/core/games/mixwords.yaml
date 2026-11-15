@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=./game.schema.json
+# Make words from seven letters, always using the center one
+schema: 1
+id: mixwords
+name: MixWords
+description: Make as many words as you can from seven letters, always using the center one.
+
+table:
+  letter-puzzle:
+    letters: 7
+    min-answers: 15
+    exclude-s: true
+
+turn:
+  play:
+    make:
+      spell:
+        from: letters
+        reuse: true
+    check:
+      min-length:
+        length: 4
+      uses-letter:
+        letter: center
+      real-words:
+      not-repeated:
+    score:
+      by-length:
+        table: { "4": 1, "5+": length }
+        every-letter-bonus: 7
+    then:
+      rank:
+
+anytime:
+  shuffle:
+    set: letters
+    keep-first: true
+  words:
+  count-hint:
+  end:
+    doc: give up and see what you missed
+
+end:
+  all-found:

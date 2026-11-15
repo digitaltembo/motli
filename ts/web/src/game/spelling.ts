@@ -1,11 +1,11 @@
-import { neighbors8, State, TileSet } from "@motli/core";
+import { GameUi, neighbors, neighbors8, State, TileSet } from "@motli/core";
 
 /** A tile in one of the sets on the table */
 export type TileRef = { set: string; index: number };
 
 /**
  * A piece of the word being spelled: one letter typed, or one tile tapped. A tile may
- * spell more than one letter (boggle's "qu"), so typing "q" then "u" grows one segment
+ * spell more than one letter (wordsnake's "qu"), so typing "q" then "u" grows one segment
  */
 export type Segment = {
   text: string;
@@ -21,11 +21,18 @@ export const inputOf = (segments: Segment[]) =>
 
 /**
  * Whether each tile can only be used once in a word, so that tiles in the word are marked
- * and tapping one again takes it back out. Wordle's keyboard and the spelling bee's hive
+ * and tapping one again takes it back out. WordGuess's keyboard and the MixWords letters
  * can be used any number of times
  */
-export function singleUse(game?: string) {
-  return game === "boggle" || game === "anagrams";
+export function singleUse(s: State) {
+  return s.info?.ui.singleUse ?? false;
+}
+
+/** Tiles next to a tile, for games where words are traced through adjacent tiles */
+function adjacent(board: TileSet, index: number, trace: GameUi["trace"]) {
+  return trace?.diagonals === false
+    ? neighbors(board, index)
+    : neighbors8(board, index);
 }
 
 const valueOf = (s: State, ref: TileRef) => {
@@ -37,7 +44,7 @@ const usedIn = (segments: Segment[]) =>
   new Set(segments.flatMap((seg) => (seg.tile ? [refKey(seg.tile)] : [])));
 
 /**
- * The tile a typed letter most likely means: an unused tile showing it (in boggle, next to
+ * The tile a typed letter most likely means: an unused tile showing it (in wordsnake, next to
  * the previous tile if possible), so typing marks tiles just like tapping them
  */
 function pickTile(
@@ -62,8 +69,8 @@ function pickTile(
   const last = [...segments].reverse().find((seg) => seg.tile)?.tile;
   const lastSet = last && sources.find((set) => set.name === last.set);
   const near =
-    s.game === "boggle" && last && lastSet
-      ? new Set(neighbors8(lastSet, last.index))
+    s.info?.ui.trace && last && lastSet
+      ? new Set(adjacent(lastSet, last.index, s.info.ui.trace))
       : undefined;
   const score = (c: (typeof candidates)[number]) =>
     (near && c.set === last?.set && near.has(c.index) ? 2 : 0) +
@@ -79,7 +86,7 @@ export function typeText(
   segments: Segment[],
   text: string,
 ): Segment[] {
-  const marking = singleUse(s.game);
+  const marking = singleUse(s);
   let out = segments;
   for (const ch of text) {
     const last = out[out.length - 1];
@@ -100,19 +107,21 @@ export function typeText(
         : undefined;
     out = [...out, tile ? { text: ch, tile } : { text: ch }];
   }
-  if (s.game === "boggle" && sources[0] && /^[a-z]+$/i.test(inputOf(out))) {
-    return tracePath(sources[0], out) ?? out;
+  const trace = s.info?.ui.trace;
+  if (trace && sources[0] && /^[a-z]+$/i.test(inputOf(out))) {
+    return tracePath(sources[0], out, trace) ?? out;
   }
   return out;
 }
 
 /**
- * Boggle words are paths of adjacent tiles, so the tiles marked for a typed word come from
+ * WordSnake words are paths of adjacent tiles, so the tiles marked for a typed word come from
  * a path spelling all of it, keeping the tiles that were tapped. Undefined if there's none
  */
 export function tracePath(
   board: TileSet,
   segments: Segment[],
+  trace: GameUi["trace"] = { diagonals: true, reuse: false },
 ): Segment[] | undefined {
   const text = inputOf(segments).toLowerCase();
   // where tapped tiles start in the text, which the path must go through
@@ -131,10 +140,12 @@ export function tracePath(
       return true;
     }
     const options =
-      prev == null ? board.tiles.map((_, i) => i) : neighbors8(board, prev);
+      prev == null
+        ? board.tiles.map((_, i) => i)
+        : adjacent(board, prev, trace);
     for (const index of options) {
       const tile = board.tiles[index];
-      if (tile.empty || used.has(index)) continue;
+      if (tile.empty || (!trace?.reuse && used.has(index))) continue;
       if (fixed.has(pos) && fixed.get(pos) !== index) continue;
       const value = tile.values[0];
       const rest = text.slice(pos);
@@ -179,7 +190,7 @@ export function tapTile(
   if (value == null) {
     return segments;
   }
-  if (!singleUse(s.game)) {
+  if (!singleUse(s)) {
     return [...segments, { text: value }];
   }
   const at = segments.findIndex(

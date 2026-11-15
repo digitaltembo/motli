@@ -7,7 +7,7 @@ export type GridLayout = { cols: number; rows: number; cells: GridCell[] };
 
 /**
  * Lays a board out as a 2d grid. Boards of 3 or 4 dimensions are shown as 2d slices side by
- * side (the third axis) and stacked (the fourth), a cell apart. Cropped boards (bananagrams)
+ * side (the third axis) and stacked (the fourth), a cell apart. Cropped boards (wordrush)
  * only show the tiles plus a margin to build on, along with any cells in `keep`
  */
 export function gridLayout(
@@ -68,7 +68,7 @@ export function gridLayout(
   };
 }
 
-/** Whether a rack is laid out in rows (boggle's tray, wordle's keyboard) */
+/** Whether a rack is laid out in rows (wordsnake's tray, wordguess's keyboard) */
 export function isGridRack(set: TileSet) {
   return set.dimensions.length > 0 && set.tiles.length > set.dimensions[0];
 }

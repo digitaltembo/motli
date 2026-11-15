@@ -1,12 +1,16 @@
 import { parseArgs } from "./parseArgs";
 import { repl } from "./repl";
 import { netRepl } from "./netRepl";
-import { createGame } from "./games";
+import { gameStarter, listGames } from "./games";
 import { loadDictionaryFromFile, loadTilesFromFile } from "./loader";
 import { startNetSession, waitForPlayers } from "./net";
 
 async function main() {
   const args = await parseArgs();
+  if (args.list) {
+    console.log(listGames());
+    return;
+  }
 
   // just used for testing whatever I feel like at the time
   if (args.game === "test") {
@@ -16,11 +20,12 @@ async function main() {
     });
     return;
   }
-  if (args.host != null || args.join != null) {
+  if (args.host != null || args.join != null || args.computers > 0) {
     netRepl(await waitForPlayers(await startNetSession(args), args));
     return;
   }
-  repl(await createGame(args));
+  const start = await gameStarter(args);
+  repl(start(), start);
 }
 
 main().catch((e: Error) => {

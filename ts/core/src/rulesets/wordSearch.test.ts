@@ -7,7 +7,7 @@ import {
   play,
   tileSet,
 } from "../testUtils";
-import { hideWords, wordSearch } from "./wordSearch";
+import { hideWords, wordSearch } from "./rulesets";
 import { TILE_COLOR } from "../TileSet";
 import { State } from "../types";
 
@@ -105,7 +105,7 @@ suite("word search", () => {
     );
     t.assert.deepStrictEqual(
       invalidKeys(play(s, `${cell(s, horse[0])} ${cell(s, horse[4])}`)),
-      ["invalid.alreadyFound"],
+      ["invalid.playAreaHasDuplicateWord"],
     );
 
     s = play(s, `${cell(s, bird[0])} ${cell(s, bird[3])}`);
@@ -113,7 +113,7 @@ suite("word search", () => {
     t.assert.strictEqual(s.score.value, 2);
     t.assert.deepStrictEqual(labelKeys(s.messages), [
       "message.foundHidden",
-      "message.foundAllHidden",
+      "message.foundAll",
     ]);
   });
 

@@ -11,24 +11,24 @@ import {
   tileSet,
 } from "../testUtils";
 import { scoreOf } from "../rules/turns";
-import { scrabble } from "./scrabble";
-import { anagrams } from "./anagrams";
+import { gridWords } from "./rulesets";
+import { anagrams } from "./rulesets";
 
 const scores = (s: State) => s.players?.map((p) => p.score.value);
 
-suite("multiplayer scrabble", () => {
+suite("multiplayer gridwords", () => {
   const dict = dictionary("cat", "it", "at");
   const letterScores = { c: 3, x: 8, z: 10 };
 
   function newGame(bagLetters = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeee") {
-    const s = scrabble(dict, bag(bagLetters), { players: ["ann", "bob"] });
+    const s = gridWords(dict, bag(bagLetters), { players: ["ann", "bob"] });
     setHand(s, "hand:0", "catsixz", letterScores);
     setHand(s, "hand:1", "itsdogx", letterScores);
     return s;
   }
 
   test("deals each player a private rack", (t: TestContext) => {
-    const s = scrabble(dict, bag("abcdefghijklmnopqrstuvwxyzabcd"), {
+    const s = gridWords(dict, bag("abcdefghijklmnopqrstuvwxyzabcd"), {
       players: ["ann", "bob", "cy"],
     });
     t.assert.strictEqual(s.turn, 0);
@@ -73,6 +73,7 @@ suite("multiplayer scrabble", () => {
     s = play(s, "/pass");
     t.assert.ok(s.over);
     t.assert.deepStrictEqual(labelKeys(s.messages), [
+      "message.passed",
       "message.allPassed",
       "message.standings",
     ]);
@@ -97,7 +98,9 @@ suite("multiplayer scrabble", () => {
   });
 
   test("accepts a number of players", (t: TestContext) => {
-    const s = scrabble(dict, bag("abcdefghijklmnopqrstuvwxyz"), { players: 3 });
+    const s = gridWords(dict, bag("abcdefghijklmnopqrstuvwxyz"), {
+      players: 3,
+    });
     t.assert.deepStrictEqual(
       s.players?.map((p) => p.name),
       ["player 1", "player 2", "player 3"],
@@ -107,7 +110,7 @@ suite("multiplayer scrabble", () => {
   });
 
   test("solo games can't pass", (t: TestContext) => {
-    const s = scrabble(dict, bag("abcdefgh"));
+    const s = gridWords(dict, bag("abcdefgh"));
     t.assert.deepStrictEqual(invalidKeys(play(s, "/pass")), [
       "invalid.soloPass",
     ]);
@@ -168,6 +171,7 @@ suite("multiplayer anagrams", () => {
     t.assert.deepStrictEqual(scores(s), [4, 0]);
     t.assert.deepStrictEqual(labelKeys(s.messages), [
       "message.passed",
+      "message.allPassed",
       "message.standings",
     ]);
   });

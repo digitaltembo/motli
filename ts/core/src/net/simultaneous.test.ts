@@ -1,8 +1,8 @@
 import test, { suite, TestContext } from "node:test";
 import { Tile } from "../TileSet";
-import { bananagrams } from "../rulesets/bananagrams";
-import { boggle } from "../rulesets/boggle";
-import { scrabble } from "../rulesets/scrabble";
+import { wordRush } from "../rulesets/rulesets";
+import { wordSnake } from "../rulesets/rulesets";
+import { gridWords } from "../rulesets/rulesets";
 import {
   bag,
   dictionary,
@@ -34,12 +34,15 @@ async function startGame(create: CreateGame, names = ["ann", "bob"]) {
 
 const scores = (s?: State) => s?.players?.map((p) => p.score.value);
 
-suite("networked boggle", () => {
+suite("networked wordsnake", () => {
   const dict = dictionary("cat", "act", "tact", "cats", "scat");
   const game =
     (timeLimit = 0): CreateGame =>
     (players) => {
-      const s = boggle(dict, bag("abcdefghijklmnop"), { players, timeLimit });
+      const s = wordSnake(dict, bag("abcdefghijklmnop"), {
+        players,
+        timeLimit,
+      });
       // c a t x
       // s t q x
       // x x i x
@@ -86,9 +89,9 @@ suite("networked boggle", () => {
       t.assert.ok(s?.over);
       t.assert.deepStrictEqual(scores(s), [1, 1]);
       t.assert.deepStrictEqual(labelKeys(s?.announcements), [
-        "message.boggleSummary",
-        "message.boggleSummary",
-        "message.boggleShared",
+        "message.wordSnakeSummary",
+        "message.wordSnakeSummary",
+        "message.wordSnakeShared",
         "message.standingsTie",
       ]);
     }
@@ -108,12 +111,12 @@ suite("networked boggle", () => {
   });
 });
 
-suite("networked bananagrams", () => {
+suite("networked wordrush", () => {
   const dict = dictionary("cat", "dog", "cats", "dogs", "at");
   const game =
-    (bunch = "ssssssssss"): CreateGame =>
+    (pool = "ssssssssss"): CreateGame =>
     (players) => {
-      const s = bananagrams(dict, bag(bunch), { players, handSize: 3 });
+      const s = wordRush(dict, bag(pool), { players, handSize: 3 });
       setHand(s, "hand:0", "cat");
       setHand(s, "hand:1", "dog");
       return s;
@@ -131,25 +134,25 @@ suite("networked bananagrams", () => {
     }
   });
 
-  test("a peel makes everyone draw", async (t: TestContext) => {
+  test("a draw makes everyone draw", async (t: TestContext) => {
     const [ann, bob] = await startGame(game());
     ann.handleInput("cat");
     await flush();
-    // bob still has tiles, so can't peel
-    bob.handleInput("/peel");
+    // bob still has tiles, so can't draw
+    bob.handleInput("/draw");
     await flush();
     t.assert.deepStrictEqual(invalidKeys(bob.state!), [
       "invalid.tilesRemaining",
     ]);
-    ann.handleInput("/peel");
+    ann.handleInput("/draw");
     await flush();
     for (const s of [ann.state!, bob.state!]) {
       t.assert.strictEqual(tileSet(s, "hand:0").filledCount, 1);
       t.assert.strictEqual(tileSet(s, "hand:1").filledCount, 4);
-      // 10, less 3 for each starting hand, less 1 each for the peel
+      // 10, less 3 for each starting hand, less 1 each for the draw
       t.assert.strictEqual(tileSet(s, "bag").filledCount, 2);
       t.assert.deepStrictEqual(labelKeys(s.announcements), [
-        "message.peeledAll",
+        "message.drawCalled",
       ]);
     }
     // ann's new s makes "cats"
@@ -158,17 +161,17 @@ suite("networked bananagrams", () => {
     t.assert.strictEqual(tileSet(bob.state!, "grid:0").word(), "cats");
   });
 
-  test("peeling when the bunch can't go round wins", async (t: TestContext) => {
+  test("drawing when the pool can't go round wins", async (t: TestContext) => {
     const [ann, bob] = await startGame(game("sssssss"));
     ann.handleInput("cat");
     // plays are checked against the game as of the last play that came back
     await flush();
-    ann.handleInput("/peel");
+    ann.handleInput("/draw");
     await flush();
     for (const s of [ann.state!, bob.state!]) {
       t.assert.ok(s.over);
       t.assert.deepStrictEqual(labelKeys(s.announcements), [
-        "message.bananasWinner",
+        "message.usedAllWinner",
       ]);
     }
     bob.handleInput("dog");
@@ -180,7 +183,7 @@ suite("networked bananagrams", () => {
 suite("checking plays before sending them", () => {
   test("doesn't count the check against the game (e.g. passes)", async (t: TestContext) => {
     const [ann, bob] = await startGame((players) =>
-      scrabble(dictionary("cat"), bag("abcdefghijklmnopqrstuvwxyz"), {
+      gridWords(dictionary("cat"), bag("abcdefghijklmnopqrstuvwxyz"), {
         players,
       }),
     );

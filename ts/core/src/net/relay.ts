@@ -6,13 +6,14 @@ import {
   PeerInfo,
   ServerMessage,
 } from "./protocol";
+import { t } from "../text";
 
 export type RelayOpts = {
   /** Number of players to wait for before starting */
   players: number;
   /** Game settings passed on to every surface when the game starts */
   config: unknown;
-  /** Seed for the game's randomness; random by default */
+  /** Seed for the game's randomness; random by default (and always, for replays) */
   seed: number;
 };
 
@@ -34,6 +35,8 @@ export class Relay {
   private nextId = 1;
   private seq = 0;
   private started?: { players: Peer[]; at: number };
+  /** How many times the game has been replayed */
+  private round = 0;
   readonly expected: number;
   private readonly config: unknown;
   private readonly seed: number;
@@ -55,7 +58,7 @@ export class Relay {
     channel.onMessage((raw) => {
       const message = parseClientMessage(raw);
       if (message == null) {
-        channel.send({ type: "error", message: "Invalid message" });
+        channel.send({ type: "error", message: t("net.invalidMessage") });
         return;
       }
       this.handle(peer, message);
@@ -83,7 +86,7 @@ export class Relay {
         if (this.started) {
           peer.channel.send({
             type: "error",
-            message: "The game has already started",
+            message: t("net.alreadyStarted"),
           });
           peer.channel.close();
           return;
@@ -113,26 +116,34 @@ export class Relay {
           expected: this.expected,
         });
         if (seated.length >= this.expected) {
-          this.started = { players: seated, at: Date.now() };
-          this.broadcast({
-            type: "start",
-            seed: this.seed,
-            players: this.info(seated),
-            config: this.config,
-          });
+          this.start(seated, this.seed);
         }
+        return;
+      }
+      case "replay": {
+        const players = this.started?.players ?? [];
+        // only once per round, by a player, while everyone who started is still here
+        if (
+          message.round !== this.round ||
+          !players.includes(peer) ||
+          players.length < this.expected
+        ) {
+          return;
+        }
+        this.round++;
+        this.start(players, randomSeed());
         return;
       }
       case "submit": {
         if (message.input.length > MAX_INPUT) {
-          peer.channel.send({ type: "error", message: "Input too long" });
+          peer.channel.send({ type: "error", message: t("net.inputTooLong") });
           return;
         }
         const index = this.started?.players.indexOf(peer) ?? -1;
         if (index < 0) {
           peer.channel.send({
             type: "error",
-            message: "The game hasn't started",
+            message: t("net.notStarted"),
           });
           return;
         }
@@ -146,6 +157,19 @@ export class Relay {
         return;
       }
     }
+  }
+
+  /** Starts the game (again), numbering its plays from 1 */
+  private start(players: Peer[], seed: number) {
+    this.started = { players, at: Date.now() };
+    this.seq = 0;
+    this.broadcast({
+      type: "start",
+      seed,
+      players: this.info(players),
+      config: this.config,
+      round: this.round,
+    });
   }
 
   private disconnect(peer: Peer) {

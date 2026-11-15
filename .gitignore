@@ -4,3 +4,6 @@ dist
 tsconfig.tsbuildinfo
 .vscode
 .DS_STORE
+# Rust build output, and Tauri's generated schemas
+target
+ts/tauri/src-tauri/gen/schemas

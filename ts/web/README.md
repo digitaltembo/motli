@@ -11,21 +11,29 @@ The dictionaries and tile sets come from `go/corpus/data`. They aren't checked i
 
 ## Playing
 
-Typing works everywhere, just like the cli and tui. Letters and commands go into the bar at the bottom, Enter submits, Backspace deletes, Esc clears (or recalls placed tiles), and ↑/↓ step through earlier inputs. `/help` explains the current game, and `/new` starts another.
+Typing works everywhere, just like the cli and tui. Letters and commands go into the bar at the bottom, Enter submits, Backspace deletes, Esc clears (or recalls placed tiles), and ↑/↓ step through earlier inputs. In games with `/shuffle`, the `` ` `` key shuffles. `/help` explains the current game, `/new` starts another, and once a game is over, `/replay` (or Play again) plays it again with the same settings and players, and new tiles. Online, anyone can replay for everyone, as long as no one has left.
 
 Each game can also be played with a pointer:
 
-- **Placing** (scrabble, nd-scrabble, bananagrams): drag tiles from your rack onto the board, or click a tile and then a cell. Placed tiles stay pending until you press Enter or **Play**. They're turned into the same `<word> <position>` command you'd type, including tiles already on the board in that line. Click or drag a pending tile to take it back, or press **Recall**. In bananagrams you can also drag played tiles back to your hand (`/lift`) or to another cell.
-- **Spelling** (wordle, boggle, spelling bee, anagrams): tap tiles to spell, and the word appears as tiles in the bar at the bottom. Click a tile there to take it out, or press Backspace. In games where each tile can only be used once (boggle, anagrams), tiles in the word take the theme's highlight color, and tapping one again takes it back out. Typed letters mark tiles too; in boggle the marked tiles trace a path of adjacent tiles through the whole word. In boggle you can also press a tile and drag across others. Wordle's keyboard and the spelling bee's hive can be used any number of times, so tapping a key twice types it twice.
+- **Placing** (gridwords, wordrush): drag tiles from your rack onto the board, or click a tile and then a cell. Placed tiles stay pending until you press Enter or **Play**. They're turned into the same `<word> <position>` command you'd type, including tiles already on the board in that line (diagonal lines too, with GridWords' diagonals setting). Click or drag a pending tile to take it back, or press **Recall**. In wordrush you can also drag played tiles back to your hand (`/lift`) or to another cell.
+- **Spelling** (wordguess, wordsnake, mixwords, anagrams): tap tiles to spell, and the word appears as tiles in the bar at the bottom. Click a tile there to take it out, or press Backspace. In games where each tile can only be used once (wordsnake, anagrams), tiles in the word take the theme's highlight color, and tapping one again takes it back out. Typed letters mark tiles too; in wordsnake (and its variants) the marked tiles trace a path of adjacent tiles through the whole word. In wordsnake you can also press a tile and drag across others. WordGuess's keyboard and the MixWords' hive can be used any number of times, so tapping a key twice types it twice.
 - **Selecting** (word search): drag from a word's first letter to its last.
 
-Boards of three or more dimensions (Scrabble in 3D) have a **Flat / 3D** switch above the table, in every theme. Flat shows the board as 2D slices side by side. 3D shows it as a cube of cells that you turn by dragging, with a little momentum, and **Reset view** puts it back. Tiles and coordinate labels are billboards that always face you, so letters stay upright and readable at any angle. Drag tiles into the cube, or click a rack tile and then a cell. Cells next to tiles already placed win over cells that merely line up in front of them, and **Layer** focuses one layer along z, fading the rest, to reach cells deep inside. A fourth dimension repeats the cube side by side.
+GridWords, WordSnake and WordRush have a **Dimensions** setting. WordSnake's tray of three or more dimensions is shown as slices side by side, a layer apart. Boards of three or more dimensions (GridWords', and each player's WordRush grid) have a **Flat / 3D** switch above the table, in every theme. Flat shows the board as 2D slices side by side. 3D shows it as a cube of cells that you turn by dragging, with a little momentum, and **Reset view** puts it back. Tiles and coordinate labels are billboards that always face you, so letters stay upright and readable at any angle. Drag tiles into the cube, or click a rack tile and then a cell. Cells next to tiles already placed win over cells that merely line up in front of them, and **Layer** focuses one layer along z, fading the rest, to reach cells deep inside. A fourth dimension repeats the cube side by side. WordRush' grids only show the part around their tiles, flat or as a cube.
+
+The games, and the settings offered for each, come from their YAML definitions (`ts/core/games`), so a game added there shows up here with its settings.
 
 Turn-based games can be played hot seat. Enter player names when dealing, and the screen hides each player's tiles until they're ready.
 
+## Writing games
+
+**New game** can also write games: **Write a game from this one** opens the game editor with a copy of the chosen game (under a new id), and **New game file** with a small one to start from. Games are YAML files in the [game file format](../core/games/README.md). The editor checks the file as you type, against the game file schema and then by reading the game and dealing a trial of it, so problems like a misspelled component or a check that needs a component the game doesn't have are listed with their lines, and their line numbers are marked. Click a problem to go to it. Beside the file are hints from the schema for wherever the cursor is: what the setting is, what values it takes and its default, and what can go inside it, with each click adding the key. Tab indents, and Enter keeps the indentation (one more after a key that opens a map).
+
+**Save and choose** saves the game in this browser and goes back to **New game** with it chosen, among **Your games**, where it's played like any other, and can be edited or deleted. Games for several players can be hosted online too: the definition is sent to the other players, so they don't need the game. **Download** saves the game file, to share it or to play it from a terminal (`npm run tui -- -g <id>.yaml`), and **Open a game file** in **New game** opens one in the editor. The editor (with its YAML parser and schema validator) is only downloaded when it's opened. The validator is compiled from the game file schema ahead of time (`npm run validator`, run before `dev` and `build`; a test checks it's current), so the page never compiles code at runtime, which the [apps](../tauri) forbid.
+
 ## Playing online
 
-Scrabble, Scrabble in 3D and Anagrams (taking turns), and Boggle and Bananagrams (everyone at once) can be played with each player at their own screen, over WebRTC data channels, with no game server. In **New game**, choose **Host online**, pick the game and how many players, and **Invite players**. For each seat there's an invite code to send to a player. They choose **Join online** and paste it, which gives them a reply code to send back for you to paste. The game starts once everyone's in.
+Games for several players, whether taking turns (GridWords and its variants, AnaGrams) or everyone at once (WordSnake and its variants, WordRush), can be played with each player at their own screen, over WebRTC data channels, with no game server. In **New game**, choose **Host online**, pick the game and how many players, and **Invite players**. For each seat there's an invite code to send to a player. They choose **Join online** and paste it, which gives them a reply code to send back for you to paste. The game starts once everyone's in. Any seat can be given to the computer instead (easy, medium or hard), which joins and plays like anyone else; to play against the computer alone, host a game and give it every other seat.
 
 Browsers and terminals use the same codes, so players can join a browser's game from a terminal (`npm run tui -- --join <code>`) and the other way round. A browser's settings name the data files rather than paths, which terminals look up among the generated data. A browser can only join games using the dictionary and tiles it serves (the defaults).
 
@@ -46,11 +54,11 @@ Every game is drawn from one color scheme per theme, in `src/ui/palette.ts`, bui
 Games don't get colors or shapes of their own, and the colors deliberately don't imitate any game's. Core marks tiles and cells with semantic colors, which become tones, and one mapping (the same in every theme) says which color each tone and role uses:
 
 - bonus cells, from least to most: one ramp of soft steel, strong steel, navy, lava
-- good, near and miss (e.g. Wordle's letters): pine, navy, sand
-- tiles picked out (being spelled in Boggle and Anagrams): pine
+- good, near and miss (e.g. WordGuess's letters): pine, navy, sand
+- tiles picked out (being spelled in WordSnake and AnaGrams): pine
 - tiles placed but not yet played: soft pine
 
-So the spelling bee's required letter is just a tile in the near tone. The flat themes get the palette as CSS custom properties, and the 3D table and volumes read it directly. Theme CSS only adds the finish: shapes, shadows and Midnight's gradients. The tabletop's wood, felt and lights belong to its scene rather than the palette.
+So MixWords' required letter is just a tile in the near tone. The flat themes get the palette as CSS custom properties, and the 3D table and volumes read it directly. Theme CSS only adds the finish: shapes, shadows and Midnight's gradients. The tabletop's wood, felt and lights belong to its scene rather than the palette.
 
 ## Sound
 
@@ -58,7 +66,7 @@ Every sound is synthesized with the Web Audio API, so there are no audio files. 
 
 ## Layout
 
-- `src/game`: the parts shared by both renderers, which don't depend on React. They cover setting up games, sorting tile sets into boards and racks, laying out boards (including slices of boards with more dimensions, and cropped bananagrams grids), and turning pending tiles into commands. `useGame` runs a game's `Repl` from core.
+- `src/game`: the parts shared by both renderers, which don't depend on React. They cover setting up games, sorting tile sets into boards and racks, laying out boards (including slices of boards with more dimensions, and cropped wordrush grids), and turning pending tiles into commands. `useGame` runs a game's `Repl` from core.
 - `src/flat`: the HTML table, for minimal and midnight.
 - `src/three`: the three.js table.
 - `src/audio`: sound.

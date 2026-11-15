@@ -2,12 +2,15 @@ import {
   Channel,
   channelPair,
   ClientMessage,
+  ComputerPeer,
+  DifficultyName,
   NetSession,
   Relay,
   ServerMessage,
 } from "@motli/core";
 import { Corpus, gameConfig, GameOptions, onlineGame } from "../game/setup";
 import { acceptInvite, createInvite, IceOpts, Invite } from "./webrtc";
+import { say } from "../text";
 
 /**
  * Online games, with each player at their own screen: in a browser, or a terminal running
@@ -29,6 +32,8 @@ export type Hosting = {
   session: NetSession;
   /** A fresh invite for a seat, e.g. after connecting with the last one failed */
   invite: () => Promise<Seat>;
+  /** Seats a computer player instead, which joins like anyone else */
+  addComputer: (difficulty: DifficultyName) => void;
   close: () => void;
 };
 
@@ -50,6 +55,15 @@ export async function host(
   const open: { cancel: () => void }[] = [];
   return {
     session,
+    addComputer: (difficulty) => {
+      const computer = new ComputerPeer(relay, factory(corpus), {
+        name: say("seat.computerName", {
+          difficulty: say(`difficulty.${difficulty}`),
+        }),
+        difficulty,
+      });
+      open.push({ cancel: () => computer.close() });
+    },
     invite: async () => {
       const invite = await createInvite(ice);
       open.push(invite);

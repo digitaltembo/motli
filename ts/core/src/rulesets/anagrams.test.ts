@@ -7,7 +7,7 @@ import {
   play,
   tileSet,
 } from "../testUtils";
-import { anagrams } from "./anagrams";
+import { anagrams } from "./rulesets";
 import { State } from "../types";
 
 const dict = dictionary(

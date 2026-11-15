@@ -1,5 +1,6 @@
 import type { Channel, Message } from "@motli/core";
 import { decodeCode, encodeCode } from "./codes";
+import { say } from "../text";
 
 /**
  * WebRTC data channels as motli channels, the browser's side of what the cli does with
@@ -81,11 +82,7 @@ function opened(
         return;
       }
       pc.close();
-      reject(
-        new Error(
-          "Couldn't connect. If you're on different networks, one of you may need a TURN server",
-        ),
-      );
+      reject(new Error(say("online.couldntConnect")));
     }, CONNECT_TIMEOUT);
     // Chrome can report a connection "failed" and then connect after all (e.g. while the
     // other side is still checking addresses, as terminals do for a while), so only the

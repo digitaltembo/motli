@@ -1,53 +1,93 @@
 import {
+  builtinGames,
   ConciseDictionary,
   CreateGame,
   Dictionary,
   GameConfig,
   GameData,
+  GameDefinition,
   gameMaker,
-  NETWORK_GAMES,
+  isNetworkGame,
   parseGameConfig,
   State,
   TileSet,
-  TURN_BASED_GAMES,
+  optionValues,
 } from "@motli/core";
+import { customGame } from "./custom";
+import { say } from "../text";
 
-export { NETWORK_GAMES };
+/** Values chosen for a game's options, by option name */
+export type Settings = Record<string, number | boolean | string>;
 
-export const GAMES = [
-  { id: "scrabble", name: "Scrabble", turns: true },
-  { id: "bananagrams", name: "Bananagrams", turns: false },
-  { id: "wordle", name: "Wordle", turns: false },
-  { id: "boggle", name: "Boggle", turns: false },
-  { id: "anagrams", name: "Anagrams", turns: true },
-  { id: "spelling-bee", name: "Spelling Bee", turns: false },
-  { id: "word-search", name: "Word Search", turns: false },
-  { id: "nd-scrabble", name: "Scrabble in 3D", turns: true },
-] as const;
+/**
+ * The games, from their YAML definitions: the best known first, each followed by its
+ * variants (whose ids start with its id and a dash)
+ */
+export const GAMES: GameDefinition[] = (() => {
+  const list = builtinGames().list();
+  const ORDER = [
+    "gridwords",
+    "wordrush",
+    "wordguess",
+    "wordsnake",
+    "anagrams",
+    "mixwords",
+    "wordsearch",
+  ];
+  const family = (g: GameDefinition) =>
+    ORDER.find((id) => g.id === id || g.id.startsWith(`${id}-`));
+  const rank = (g: GameDefinition) => {
+    const i = ORDER.indexOf(family(g) ?? "");
+    return i < 0 ? ORDER.length : i;
+  };
+  return [...list].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      Number(a.id !== family(a)) - Number(b.id !== family(b)) ||
+      a.name.localeCompare(b.name),
+  );
+})();
 
-export type GameId = (typeof GAMES)[number]["id"];
+/** A built-in game, or one written in the editor */
+export function gameById(id: string): GameDefinition | undefined {
+  return GAMES.find((g) => g.id === id) ?? customGame(id)?.definition;
+}
+
+/** Whether a game can be hosted online: one for several players */
+export function canHost(id: string) {
+  const def = gameById(id);
+  return def != null && isNetworkGame(def);
+}
 
 export type GameOptions = {
-  game: GameId;
+  game: string;
   /** Names, for hot seat play in turn-based games; one name (or none) is solo */
   players: string[];
-  /** wordle */
-  length: number;
-  /** boggle, word search, nd-scrabble */
-  size?: number;
-  /** boggle, in seconds; 0 for no limit */
-  time: number;
-  /** nd-scrabble */
-  dimensions: number;
+  /** The settings chosen for each game, by game id, remembered between games */
+  settings: Record<string, Settings>;
 };
 
 export const DEFAULT_OPTIONS: GameOptions = {
-  game: "scrabble",
+  game: "gridwords",
   players: [],
-  length: 5,
-  time: 180,
-  dimensions: 3,
+  settings: {},
 };
+
+/** Options as stored, which may be from before games had settings, or name a game gone since */
+export function storedOptions(raw: Partial<GameOptions>): GameOptions {
+  return {
+    game: raw.game && gameById(raw.game) ? raw.game : DEFAULT_OPTIONS.game,
+    players: Array.isArray(raw.players) ? raw.players : [],
+    settings:
+      raw.settings && typeof raw.settings === "object" ? raw.settings : {},
+  };
+}
+
+/** The settings chosen for a game, with its defaults for any not chosen */
+export function settingsFor(opts: GameOptions, def: GameDefinition): Settings {
+  // defaults can depend on other settings, e.g. a smaller board with more dimensions
+  return optionValues(def, opts.settings[def.id] ?? {}) as Settings;
+}
 
 export type Corpus = {
   dictionary: Dictionary;
@@ -65,9 +105,7 @@ const DATA_FILES = [DICTIONARY, TILES, ANSWERS];
 async function fetchJson(file: string) {
   const response = await fetch(DATA + file);
   if (!response.ok) {
-    throw new Error(
-      `Couldn't load ${file} (${response.status}). Generate the corpus data with go/corpus first.`,
-    );
+    throw new Error(say("data.couldntLoad", { file, status: response.status }));
   }
   return response.json();
 }
@@ -91,32 +129,25 @@ export async function loadCorpus(): Promise<Corpus> {
  * are named rather than given as paths; terminals find them among the generated data
  */
 export function gameConfig(corpus: Corpus, opts: GameOptions): GameConfig {
-  const size: Partial<Record<GameId, number>> = {
-    boggle: 4,
-    "nd-scrabble": 5,
-    "word-search": 10,
-  };
+  const definition = gameById(opts.game) ?? builtinGames().require(opts.game);
   return {
-    game: opts.game,
+    game: definition.id,
+    definition,
+    options: settingsFor(opts, definition),
     dictionary: DICTIONARY,
     tiles: TILES,
     answers: corpus.answers ? ANSWERS : undefined,
-    length: opts.length,
-    size: opts.size ?? size[opts.game],
-    dimensions: opts.dimensions,
-    words: 8,
-    time: opts.time,
-    "wwf-board": false,
   };
 }
 
 /** Creates a new game; every game gets its own copy of the tiles */
 export function createGame(corpus: Corpus, opts: GameOptions): State {
+  const config = gameConfig(corpus, opts);
   const players =
-    TURN_BASED_GAMES.includes(opts.game) && opts.players.length > 1
+    config.definition.turns.order === "rotate" && opts.players.length > 1
       ? opts.players
       : undefined;
-  return gameMaker(gameConfig(corpus, opts), corpus)(players);
+  return gameMaker(config, corpus)(players);
 }
 
 /**
@@ -137,7 +168,12 @@ export async function onlineGame(
   for (const [kind, file] of Object.entries(files)) {
     if (file != null && !has[kind as keyof typeof has].includes(file)) {
       throw new Error(
-        `The host plays with the ${kind} ${file}, which this page doesn't have`,
+        say(
+          kind === "dictionary"
+            ? "data.missingDictionary"
+            : "data.missingTiles",
+          { file },
+        ),
       );
     }
   }

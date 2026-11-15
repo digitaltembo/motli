@@ -20,6 +20,7 @@ import {
 import { canLift, letterOf } from "../game/model";
 import { DragSource, DropTarget, Game } from "../game/useGame";
 import { dragging, pickVolume, VolumeView } from "../ui/volumeRegistry";
+import { say } from "../text";
 
 // three.js is only loaded when a board is shown as a volume
 const VolumeCanvas = lazy(() => import("../three/VolumeCanvas"));
@@ -83,9 +84,9 @@ export function FlatTable({
   const [selected, setSelected] = useState<DragSource>();
   const [settled, setSettled] = useState<string>();
   const lifting = canLift(state);
-  const swiping = state.game === "boggle";
+  const swiping = state.info?.ui.trace != null;
   const selecting = useRef(false);
-  // boggle: pressing a tile and dragging across others spells with them
+  // wordsnake: pressing a tile and dragging across others spells with them
   const swipeHeld = useRef(false);
 
   useEffect(() => setSelected(undefined), [state]);
@@ -114,6 +115,13 @@ export function FlatTable({
         }
         if (p.dragging) {
           setGhost({ x: e.clientX, y: e.clientY, tile: p.tile });
+        }
+        return;
+      }
+      if (selecting.current) {
+        const target = hitTest(e.clientX, e.clientY);
+        if (target?.kind === "cell") {
+          game.select(target.board, target.cell, "move");
         }
         return;
       }
@@ -201,7 +209,8 @@ export function FlatTable({
   const pendingFrom = (set: string) =>
     new Set(pending.filter((p) => p.rack === set).map((p) => p.index));
 
-  // cells sized to fit the table area
+  // cells sized to fit the table area (racks have a gap between tiles, in styles.css)
+  const RACK_GAP = 6;
   const asVolume = (b: TileSet) => view.mode === "3d" && isVolumeBoard(b);
   const boardLayouts = table.boards.map((b) =>
     gridLayout(
@@ -212,8 +221,11 @@ export function FlatTable({
   const flatLayouts = boardLayouts.filter((_, i) => !asVolume(table.boards[i]));
   const maxCols = Math.max(1, ...flatLayouts.map((l) => l.cols));
   const totalRows = flatLayouts.reduce((n, l) => n + l.rows, 0);
+  // grid racks (wordsnake's tray) are laid out like boards, a cube as slices side by side
+  const rackLayout = (r: TileSet) =>
+    isGridRack(r) ? gridLayout(r) : undefined;
   const rackRows = table.racks.reduce(
-    (n, r) => n + (isGridRack(r) ? Math.ceil(r.tiles.length / r.width) : 1),
+    (n, r) => n + (rackLayout(r)?.rows ?? 1),
     0,
   );
   const boardCell = Math.floor(
@@ -228,15 +240,15 @@ export function FlatTable({
   );
   const maxRackCols = Math.max(
     1,
-    ...table.racks.map((r) => (isGridRack(r) ? r.width : 1)),
+    ...table.racks.map((r) => rackLayout(r)?.cols ?? 1),
   );
   const rackCell = Math.floor(
     table.boards.length
-      ? Math.min(54, (size.w - 32) / Math.max(maxRackCols, 7))
+      ? Math.min(54, (size.w - 32) / Math.max(maxRackCols, 7) - RACK_GAP)
       : Math.min(
           92,
-          (size.w - 32) / maxRackCols,
-          (size.h - 60) / Math.max(1, rackRows),
+          (size.w - 32) / maxRackCols - RACK_GAP,
+          (size.h - 60) / Math.max(1, rackRows) - RACK_GAP,
         ),
   );
 
@@ -253,7 +265,9 @@ export function FlatTable({
     if (asVolume(set)) {
       return (
         <section key={set.name} className="volume-wrap">
-          <Suspense fallback={<div className="splash">Building the cube…</div>}>
+          <Suspense
+            fallback={<div className="splash">{say("view.building")}</div>}
+          >
             <VolumeCanvas
               board={set}
               game={game}
@@ -389,7 +403,7 @@ export function FlatTable({
                         : undefined
                     }
                   >
-                    {tileFace(tile, { score: state.game !== "word-search" })}
+                    {tileFace(tile, { score: state.info?.ui.tileScores })}
                   </div>
                 ) : tone && BONUS_LABEL[tone] ? (
                   <span className="cell-label">{BONUS_LABEL[tone]}</span>
@@ -403,7 +417,8 @@ export function FlatTable({
   };
 
   const rack = (set: TileSet) => {
-    const grid = isGridRack(set);
+    const layout = rackLayout(set);
+    const grid = layout != null;
     const hidden = pendingFrom(set.name);
     const traced = {
       has: (index: number) => highlight.has(`${set.name}:${index}`),
@@ -452,10 +467,7 @@ export function FlatTable({
           aria-label={tile.values[0]}
         >
           {tileFace(tile, {
-            score:
-              state.game === "scrabble" ||
-              state.game === "nd-scrabble" ||
-              state.game === "anagrams",
+            score: state.info?.ui.tileScores,
           })}
         </button>
       );
@@ -468,14 +480,19 @@ export function FlatTable({
         style={
           {
             "--cell": `${rackCell}px`,
-            ...(grid
-              ? { gridTemplateColumns: `repeat(${set.width}, var(--cell))` }
+            ...(layout
+              ? { gridTemplateColumns: `repeat(${layout.cols}, var(--cell))` }
               : {}),
           } as CSSProperties
         }
       >
-        {grid
-          ? set.tiles.map((tile, index) => tileEl(tile, index))
+        {layout
+          ? layout.cells.map(({ index, x, y }) =>
+              tileEl(set.tiles[index], index, {
+                gridColumn: x + 1,
+                gridRow: y + 1,
+              }),
+            )
           : rackTiles(set, hidden).map(({ tile, index }) =>
               tileEl(tile, index),
             )}
@@ -491,7 +508,8 @@ export function FlatTable({
   const playerName = (owner?: number) =>
     owner == null
       ? ""
-      : (state.players?.[owner]?.name ?? `player ${owner + 1}`);
+      : (state.players?.[owner]?.name ??
+        say("table.player", { number: owner + 1 }));
 
   return (
     <div className={`flat-table mode-${mode}`} ref={ref}>

@@ -1,88 +1,80 @@
-import { anagrams } from "../rulesets/anagrams";
-import { bananagrams } from "../rulesets/bananagrams";
-import { boggle } from "../rulesets/boggle";
-import { scrabble } from "../rulesets/scrabble";
-import { spellingBee } from "../rulesets/spellingBee";
-import { wordle } from "../rulesets/wordle";
-import { wordSearch } from "../rulesets/wordSearch";
-import { TileSet } from "../TileSet";
-import { Dictionary, State } from "../types";
+import { State } from "../types";
+import {
+  GameData,
+  GameDefinition,
+  isMultiplayerGame,
+  makeGame,
+  needsTiles,
+} from "../games";
+import { resolveOptions } from "../games/definition";
+import { checkDefinition } from "../games/library";
+import { t } from "../text";
 
-/** Games where players take turns, which can be played by several players */
-export const TURN_BASED_GAMES: string[] = [
-  "scrabble",
-  "nd-scrabble",
-  "anagrams",
-];
+export type { GameData };
+export { needsTiles };
 
-/** Games that can be played over a network: the turn-based ones, and ones played at the same time */
-export const NETWORK_GAMES: string[] = [
-  ...TURN_BASED_GAMES,
-  "boggle",
-  "bananagrams",
-];
+/** Whether the game can be played online: by several players, taking turns or at once */
+export function isNetworkGame(def: GameDefinition) {
+  return isMultiplayerGame(def);
+}
 
 /**
  * The settings that decide what game is made, as sent to every player of a networked game,
- * so that each surface makes exactly the same game. Where to find the dictionary and tiles
- * is up to each surface: a file path from a terminal, a file name from a browser
+ * so that each surface makes exactly the same game. The game's whole definition is sent,
+ * so players can join games their surface doesn't have (e.g. one the host wrote). Where to
+ * find the dictionary and tiles is up to each surface: a file path from a terminal, a file
+ * name from a browser
  */
 export type GameConfig = {
+  /** The game's id */
   game: string;
+  /** The game's whole definition */
+  definition: GameDefinition;
+  /** The settings chosen for its options */
+  options: Record<string, unknown>;
   dictionary: string;
   tiles?: string;
   answers?: string;
-  /** wordle */
-  length: number;
-  /** boggle, nd-scrabble, word search; each game's own default if unset */
-  size?: number;
-  /** nd-scrabble */
-  dimensions: number;
-  /** word search */
-  words: number;
-  /** boggle, in seconds */
-  time: number;
-  /** scrabble: the Words With Friends board */
-  "wwf-board": boolean;
 };
 
-/** Checks game settings received from another player */
+const isMap = (v: unknown): v is Record<string, unknown> =>
+  v != null && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * Checks game settings received from another player: the definition must only use known
+ * components, with parameters they accept, and the settings must suit its options
+ */
 export function parseGameConfig(raw: unknown): GameConfig {
   const c = (raw ?? {}) as Record<string, unknown>;
   const str = (k: string) =>
     c[k] == null || typeof c[k] === "string" ? (c[k] as string) : undefined;
-  const num = (k: string) =>
-    c[k] == null || Number.isFinite(c[k]) ? (c[k] as number) : undefined;
   if (
-    !NETWORK_GAMES.includes(c.game as string) ||
-    typeof c.dictionary !== "string"
+    typeof c.game !== "string" ||
+    typeof c.dictionary !== "string" ||
+    !isMap(c.definition) ||
+    !isMap(c.options ?? {})
   ) {
-    throw new Error("Invalid game settings");
+    throw new Error(t("net.invalidSettings"));
   }
+  // checked just as if it were read from YAML
+  const definition = checkDefinition({ ...c.definition, id: c.game });
+  if (!isNetworkGame(definition)) {
+    throw new Error(
+      t({ key: "net.notOnline", opts: { game: definition.name } }),
+    );
+  }
+  const options = resolveOptions(
+    definition,
+    (c.options ?? {}) as Record<string, unknown>,
+  );
   return {
-    game: c.game as string,
+    game: c.game,
+    definition,
+    options,
     dictionary: c.dictionary,
     tiles: str("tiles"),
     answers: str("answers"),
-    length: num("length") ?? 5,
-    size: num("size"),
-    dimensions: num("dimensions") ?? 3,
-    words: num("words") ?? 10,
-    time: num("time") ?? 180,
-    "wwf-board": c["wwf-board"] === true,
   };
-}
-
-/** The loaded files a game is made from */
-export type GameData = {
-  dictionary: Dictionary;
-  /** The bag; copied for each game, since games draw from it */
-  tiles?: TileSet;
-  answers?: Dictionary;
-};
-
-export function needsTiles(game: string) {
-  return !["wordle", "spelling-bee"].includes(game);
 }
 
 /**
@@ -91,57 +83,19 @@ export function needsTiles(game: string) {
  * ignore them
  */
 export function gameMaker(
-  config: GameConfig,
+  config: Pick<GameConfig, "definition" | "options">,
   data: GameData,
 ): (players?: string[] | number) => State {
-  const { dictionary, answers } = data;
-  const fresh = () => {
-    if (!data.tiles) {
-      throw new Error("A tile set must be provided to play");
-    }
-    return data.tiles.clone();
-  };
-  if (needsTiles(config.game)) {
+  const { definition, options } = config;
+  if (needsTiles(definition) && !data.tiles) {
     // fail now, rather than when the game starts
-    fresh();
+    throw new Error(t("net.needsTiles"));
   }
-  switch (config.game) {
-    case "boggle":
-      return (players) =>
-        boggle(dictionary, fresh(), {
-          size: config.size ?? 4,
-          timeLimit: config.time,
-          players,
-        });
-    case "scrabble":
-      return (players) =>
-        scrabble(dictionary, fresh(), {
-          originalBoard: !config["wwf-board"],
-          players,
-        });
-    case "nd-scrabble":
-      return (players) =>
-        scrabble(dictionary, fresh(), {
-          dimensions: config.dimensions,
-          size: config.size ?? 7,
-          players,
-        });
-    case "spelling-bee":
-      return () => spellingBee(dictionary, { answers });
-    case "word-search":
-      return () =>
-        wordSearch(dictionary, fresh(), {
-          size: config.size ?? 12,
-          wordCount: config.words,
-          answers,
-        });
-    case "bananagrams":
-      return (players) => bananagrams(dictionary, fresh(), { players });
-    case "anagrams":
-      return (players) => anagrams(dictionary, fresh(), { players });
-    case "wordle":
-      return () => wordle(dictionary, { length: config.length, answers });
-    default:
-      throw new Error(`Unknown game ${config.game}`);
-  }
+  // check the settings now too
+  resolveOptions(definition, options);
+  return (players) =>
+    makeGame(definition, data, {
+      players: definition.players.max > 1 ? players : undefined,
+      options,
+    });
 }

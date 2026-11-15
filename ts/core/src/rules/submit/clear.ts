@@ -5,7 +5,7 @@ import { getTileSets, TileSetIdentifier } from "../utils";
 
 /**
  * Rule that, on submit, replaces every tile in the provided tile sets with an empty tile.
- * Useful for play areas filled with duplicated tiles (e.g. boggle), where there is nowhere
+ * Useful for play areas filled with duplicated tiles (e.g. wordsnake), where there is nowhere
  * to return the tiles to
  */
 export function clear(

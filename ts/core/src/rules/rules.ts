@@ -14,7 +14,12 @@ export { clear } from "./submit/clear";
 export { requireStagedLength } from "./validators/requireStagedLength";
 
 export * from "./grid/coords";
-export { placeWord, NOTATION_2D } from "./grid/placeWord";
+export {
+  namedLines,
+  notation2d,
+  placeWord,
+  NOTATION_2D,
+} from "./grid/placeWord";
 export type { Notation, PlaceWordOpts } from "./grid/placeWord";
 export {
   requireEmpty,

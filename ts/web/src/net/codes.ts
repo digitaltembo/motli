@@ -1,3 +1,4 @@
+import { t } from "@motli/core";
 /**
  * Invite and reply codes: a WebRTC session description, deflated and base64url encoded,
  * exactly as the cli and tui make them, so browsers and terminals can play together
@@ -37,14 +38,17 @@ export async function encodeCode(description: Description): Promise<string> {
 }
 
 /** Unpacks a code made by `encodeCode`, checking it's the kind expected */
+/** A code that isn't the one wanted, or isn't one at all (rather than a failed connection) */
+export class CodeError extends Error {}
+
 export async function decodeCode(
   code: string,
   type: Description["type"],
 ): Promise<Description> {
   const trimmed = code.trim().replace(/\s+/g, "");
   if (!trimmed.startsWith(CODE_PREFIX)) {
-    throw new Error(
-      `That isn't a motli code (they start with "${CODE_PREFIX}")`,
+    throw new CodeError(
+      t({ key: "net.notACode", opts: { prefix: CODE_PREFIX } }),
     );
   }
   let parsed: { t?: unknown; s?: unknown };
@@ -55,13 +59,11 @@ export async function decodeCode(
     );
     parsed = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
-    throw new Error("That code is damaged; copy the whole thing and try again");
+    throw new CodeError(t("net.damagedCode"));
   }
   if (parsed.t !== type || typeof parsed.s !== "string") {
-    throw new Error(
-      type === "offer"
-        ? "That's a reply code; paste the host's invite code instead"
-        : "That's an invite code; paste the reply code the player sent back",
+    throw new CodeError(
+      t(type === "offer" ? "net.wantedInvite" : "net.wantedReply"),
     );
   }
   return { type, sdp: parsed.s };

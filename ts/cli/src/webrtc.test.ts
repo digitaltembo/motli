@@ -5,7 +5,7 @@ import {
   ClientMessage,
   NetSession,
   Relay,
-  scrabble,
+  gridWords,
   ServerMessage,
   State,
   Tile,
@@ -73,7 +73,7 @@ suite("webrtc games", () => {
   const dict = new BasicDictionary(["cat", "it"].map((word) => ({ word })));
   const letters = "abcdefghijklmnopqrstuvwxyz".repeat(3);
   const factory = () => (players: string[]) => {
-    const s = scrabble(
+    const s = gridWords(
       dict,
       new TileSet(
         "bag",

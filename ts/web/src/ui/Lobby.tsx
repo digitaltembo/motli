@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { NetSession, PeerInfo } from "@motli/core";
+import { DIFFICULTY_NAMES, NetSession, PeerInfo } from "@motli/core";
 import { Hosting, Joining, Seat } from "../net/online";
+import { CodeError } from "../net/codes";
+import { say, sayNodes } from "../text";
 
 export type LobbyState =
   | { kind: "host"; hosting: Hosting; players: number }
@@ -20,15 +22,14 @@ export function Lobby({
   const players = usePlayers(session);
   return (
     <div className="overlay">
-      <section className="card lobby" aria-label="Online game">
+      <section className="card lobby" aria-label={say("lobby.label")}>
         {lobby.kind === "host" ? (
           <>
-            <h2>Invite players</h2>
+            <h2>{say("lobby.invite")}</h2>
             <p className="hint">
-              Send each player an invite code. They join from this page (Join
-              online), or a terminal (
-              <code>npm run tui -- --join &lt;code&gt;</code>
-              ), and send you back a reply code to paste here.
+              {sayNodes("lobby.inviteHint", {
+                command: <code>npm run tui -- --join &lt;code&gt;</code>,
+              })}
             </p>
             {Array.from({ length: lobby.players - 1 }, (_, i) => (
               <SeatCard key={i} number={i + 2} hosting={lobby.hosting} />
@@ -36,30 +37,37 @@ export function Lobby({
           </>
         ) : (
           <>
-            <h2>Joining</h2>
-            <p className="hint">
-              Send this reply code back to the host, for them to paste.
-            </p>
-            <CodeBox code={lobby.joining.reply} label="Your reply code" />
+            <h2>{say("lobby.joining")}</h2>
+            <p className="hint">{say("lobby.sendReply")}</p>
+            <CodeBox
+              code={lobby.joining.reply}
+              label={say("lobby.yourReply")}
+            />
             {!session && (
               <p className="status" aria-live="polite">
-                Waiting for the host to paste it…
+                {say("lobby.waitingForHost")}
               </p>
             )}
           </>
         )}
         {players && (
           <p className="status" aria-live="polite">
-            {players.expected > 0 && players.list.length >= players.expected
-              ? "Everyone's here. Dealing…"
-              : `Waiting for players (${players.list.length}/${players.expected || "?"})`}
-            : {players.list.map((p) => p.name).join(", ")}
+            {say("lobby.who", {
+              status:
+                players.expected > 0 && players.list.length >= players.expected
+                  ? say("lobby.everyone")
+                  : say("lobby.waiting", {
+                      joined: players.list.length,
+                      expected: players.expected || "?",
+                    }),
+              names: players.list.map((p) => p.name).join(", "),
+            })}
           </p>
         )}
         {error && <p className="form-error">{error}</p>}
         <div className="form-actions">
           <button type="button" className="text-button" onClick={onCancel}>
-            Cancel
+            {say("lobby.cancel")}
           </button>
         </div>
       </section>
@@ -92,7 +100,7 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
   const [seat, setSeat] = useState<Seat>();
   const [reply, setReply] = useState("");
   const [status, setStatus] = useState<
-    "inviting" | "waiting" | "connecting" | "joined"
+    "inviting" | "waiting" | "connecting" | "joined" | "computer"
   >("inviting");
   const [error, setError] = useState<string>();
 
@@ -114,6 +122,13 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
     };
   }, [hosting]);
 
+  const addComputer = (difficulty: (typeof DIFFICULTY_NAMES)[number]) => {
+    seat?.invite.cancel();
+    hosting.addComputer(difficulty);
+    setStatus("computer");
+    setError(undefined);
+  };
+
   const connect = async () => {
     if (!seat) {
       return;
@@ -125,7 +140,7 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
       setStatus("joined");
     } catch (e) {
       setError((e as Error).message);
-      if (/^That/.test((e as Error).message)) {
+      if (e instanceof CodeError) {
         // a bad paste: the invite still stands
         setStatus("waiting");
         return;
@@ -141,23 +156,16 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
   return (
     <div className={`seat ${status}`}>
       <h3>
-        Player {number}
+        {say("seat.title", { number })}
         <span className="seat-status">
-          {
-            {
-              inviting: "making an invite…",
-              waiting: "",
-              connecting: "connecting…",
-              joined: "joined ✓",
-            }[status]
-          }
+          {status === "waiting" ? "" : say(`seat.${status}`)}
         </span>
       </h3>
-      {seat && status !== "joined" && (
+      {seat && status !== "joined" && status !== "computer" && (
         <>
           <CodeBox
             code={seat.invite.code}
-            label={`Invite code for player ${number}`}
+            label={say("seat.inviteCode", { number })}
           />
           <form
             className="reply"
@@ -168,11 +176,11 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
           >
             <label>
               <span className="visually-hidden">
-                Player {number}&apos;s reply code
+                {say("seat.replyLabel", { number })}
               </span>
               <input
                 className="code"
-                placeholder={`Paste player ${number}'s reply code`}
+                placeholder={say("seat.replyPlaceholder", { number })}
                 spellCheck={false}
                 value={reply}
                 disabled={status === "connecting"}
@@ -184,10 +192,26 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
               className="text-button"
               disabled={!reply.trim() || status === "connecting"}
             >
-              Connect
+              {say("seat.connect")}
             </button>
           </form>
         </>
+      )}
+      {status !== "joined" && status !== "computer" && (
+        <p className="seat-computer">
+          {say("seat.orComputer")}{" "}
+          {DIFFICULTY_NAMES.map((d) => (
+            <button
+              key={d}
+              type="button"
+              className="text-button"
+              disabled={status === "connecting"}
+              onClick={() => addComputer(d)}
+            >
+              {say(`difficulty.${d}`)}
+            </button>
+          ))}
+        </p>
       )}
       {error && <p className="form-error">{error}</p>}
     </div>
@@ -220,7 +244,7 @@ function CodeBox({ code, label }: { code: string; label: string }) {
           )
         }
       >
-        {copied ? "Copied" : "Copy"}
+        {say(copied ? "code.copied" : "code.copy")}
       </button>
     </div>
   );

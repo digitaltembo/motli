@@ -1,4 +1,6 @@
 import { Tile, TileSet } from "./TileSet";
+import type { GameInfo } from "./games/types";
+import type { ComputerPlayer } from "./computer/computer";
 
 /** Label used for translation */
 export type Label =
@@ -147,8 +149,10 @@ export type State = {
   invalidities: Invalidity[];
   moves?: Move[];
   previous?: State;
-  /** Identifier of the game being played, e.g. "wordle" */
+  /** Identifier of the game being played, e.g. "wordguess" */
   game?: string;
+  /** What the game is and how it's played and shown, from its definition */
+  info?: GameInfo;
   /** Informational messages produced by the last command (cleared before each command) */
   messages?: Label[];
   /**
@@ -172,11 +176,11 @@ export type State = {
   choices?: Choice[];
   /**
    * Messages for every player, not just whoever made the last play (e.g. that someone
-   * peeled), for games with players at separate screens. Cleared before each command
+   * drew), for games with players at separate screens. Cleared before each command
    */
   announcements?: Label[];
   /**
-   * Whether players play at the same time instead of taking turns (e.g. boggle). Then
+   * Whether players play at the same time instead of taking turns (e.g. wordsnake). Then
    * `turn` is whoever is acting: it's set to the player making each play before it's applied
    */
   simultaneous?: boolean;
@@ -188,4 +192,6 @@ export type State = {
    * leave no trace. Values must be treated as immutable
    */
   vars?: Record<string, unknown>;
+  /** How a computer plays the game (see computer/), from its components */
+  computer?: ComputerPlayer;
 };

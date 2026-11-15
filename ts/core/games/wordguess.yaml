@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./game.schema.json
+# Guess the secret word
+schema: 1
+id: wordguess
+name: WordGuess
+description: Guess the secret word. Each guess shows which letters are in the right place, which are in the word somewhere else, and which aren't in it.
+
+options:
+  length:
+    label: Letters
+    default: 5
+    min: 3
+    max: 10
+  guesses:
+    label: Guesses
+    default: 6
+    min: 1
+    max: 12
+
+table:
+  secret-word:
+    length: $length
+  guess-grid:
+    rows: $guesses
+
+turn:
+  play:
+    make:
+      guess:
+    check:
+      real-words:
+    then:
+      mark-letters:
+
+end:
+  solved:
+  out-of-guesses:

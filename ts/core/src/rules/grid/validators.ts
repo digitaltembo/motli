@@ -1,7 +1,14 @@
 import { validationRule } from "../events";
 import { Rule, State } from "../../types";
 import { addValidationErrors, getTileSet, TileSetIdentifier } from "../utils";
-import { allRuns, isConnected, neighbors, runsFormedBy, spell } from "./coords";
+import {
+  allRuns,
+  isConnected,
+  Line,
+  neighbors,
+  runsFormedBy,
+  spell,
+} from "./coords";
 
 function containsWord(s: State, word: string) {
   return s.dictionaries.some((d) => d.contains(word));
@@ -13,6 +20,8 @@ function containsWord(s: State, word: string) {
  */
 export function stagedWordsValid(
   boardId: TileSetIdentifier,
+  /** The lines words run along; the board's axes by default */
+  lines?: Line[],
 ): Rule<"validate", "stagedWordsValid"> {
   return validationRule({
     id: "stagedWordsValid",
@@ -22,7 +31,7 @@ export function stagedWordsValid(
       if (board == null) {
         return addValidationErrors(s, { label: "invalid.invalidTileSet" });
       }
-      const runs = runsFormedBy(board, s.staged?.[board.name] ?? []);
+      const runs = runsFormedBy(board, s.staged?.[board.name] ?? [], lines);
       if (runs.length === 0) {
         return addValidationErrors(s, { label: "invalid.noWordFormed" });
       }
@@ -50,6 +59,8 @@ export function stagedWordsValid(
 export function stagedConnected(
   boardId: TileSetIdentifier,
   startIndex?: number,
+  /** The lines along which tiles touch; the board's axes by default */
+  lines?: Line[],
 ): Rule<"validate", "stagedConnected"> {
   return validationRule({
     id: "stagedConnected",
@@ -71,7 +82,7 @@ export function stagedConnected(
         return s;
       }
       const touches = [...staged].some((i) =>
-        neighbors(board, i).some(
+        neighbors(board, i, lines).some(
           (n) => !staged.has(n) && !board.tiles[n].empty,
         ),
       );
@@ -92,6 +103,8 @@ export function stagedConnected(
  */
 export function wholeGridValid(
   boardId: TileSetIdentifier,
+  /** The lines words run along; the board's axes by default */
+  lines?: Line[],
 ): Rule<"validate", "wholeGridValid"> {
   return validationRule({
     id: "wholeGridValid",
@@ -104,13 +117,13 @@ export function wholeGridValid(
       if (board.filledCount === 0) {
         return addValidationErrors(s, { label: "invalid.noWordFormed" });
       }
-      if (!isConnected(board)) {
+      if (!isConnected(board, lines)) {
         return addValidationErrors(s, {
           label: "invalid.gridNotConnected",
           invalidSectionIds: [board.id],
         });
       }
-      const invalid = allRuns(board)
+      const invalid = allRuns(board, lines)
         .map((run) => spell(board, run))
         .filter((w) => !containsWord(s, w));
       if (invalid.length > 0) {

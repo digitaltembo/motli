@@ -1,7 +1,8 @@
 import { emitKeypressEvents } from "node:readline";
 import { styleText } from "node:util";
-import { NetSession, Repl, State } from "@motli/core";
-import { shutdown, t } from "@motli/cli/src/lib";
+import { handledEvent, NetSession, Repl, State } from "@motli/core";
+import { say, shutdown, suggestion, t } from "@motli/cli/src/lib";
+import { tuiSay } from "./text";
 import { composeFrame, initialUi, UiState } from "./layout";
 import { handleKey, History, Key } from "./keys";
 
@@ -36,23 +37,21 @@ function logResult(ui: UiState, s: State): UiState {
  * computer (a state, played hot seat if multiplayer), or one player's seat in a networked
  * game (a started session)
  */
-export function runTui(game: State | NetSession) {
+export function runTui(game: State | NetSession, restart?: () => State) {
   const stdin = process.stdin;
   const stdout = process.stdout;
   if (!stdin.isTTY || !stdout.isTTY) {
-    console.error(
-      "The TUI needs an interactive terminal. To pipe input in, use the cli instead (npm run cli).",
-    );
+    console.error(tuiSay("needsTerminal"));
     process.exit(1);
   }
 
   const net = game instanceof NetSession ? game : undefined;
-  const repl = net ?? new Repl(game as State);
+  const repl = net ?? new Repl(game as State, restart);
   const initial = repl.state as State;
   const state = () => repl.state as State;
   let ui: UiState = {
     ...initialUi(),
-    log: [styleText("dim", "Type /help for how to play.")],
+    log: [styleText("dim", tuiSay("howToPlay"))],
     viewer: net?.me,
   };
   const history: History = { lines: [], index: 0 };
@@ -73,7 +72,7 @@ export function runTui(game: State | NetSession) {
   };
   const waiting = () =>
     net && !net.isMyTurn && !state().over
-      ? `Waiting for ${net.currentName}...`
+      ? say("play.waitingFor", { name: net.currentName })
       : undefined;
   ui = { ...ui, waiting: waiting() };
   process.on("exit", restore);
@@ -84,6 +83,9 @@ export function runTui(game: State | NetSession) {
       case "help":
         ui = { ...ui, showHelp: true };
         break;
+      case "suggest":
+        ui = addToLog(ui, styleText("cyan", suggestion(state(), net?.me)));
+        break;
       case "e":
       case "exit":
       case "q":
@@ -93,7 +95,7 @@ export function runTui(game: State | NetSession) {
       default:
         ui = addToLog(
           ui,
-          styleText("red", `Unknown command /${command}. Try /help.`),
+          styleText("red", say("play.unknownCommand", { command })),
         );
     }
   };
@@ -101,6 +103,11 @@ export function runTui(game: State | NetSession) {
     net.addTypedListener("unhandledCommand", onUnhandled);
   } else {
     (repl as Repl).addTypedListener("unhandledCommand", onUnhandled);
+    (repl as Repl).addTypedListener("replay", () => {
+      ui = addToLog(ui, styleText("dim", tuiSay("replayed")));
+      // in hot-seat multiplayer, hand over to whoever starts, whoever it is
+      shownTurn = undefined;
+    });
   }
 
   /** Time left in timed games, by the game's clock (shared, in networked games) */
@@ -138,7 +145,10 @@ export function runTui(game: State | NetSession) {
     }
     ui = addToLog(
       { ...ui, showHelp: false, scroll: 0 },
-      styleText("dim", `> ${line.trim() || "(enter)"}`),
+      styleText(
+        "dim",
+        tuiSay("typed", { line: line.trim() || tuiSay("typedNothing") }),
+      ),
     );
     const before = state();
     try {
@@ -170,6 +180,11 @@ export function runTui(game: State | NetSession) {
       draw();
     };
     net.addTypedListener("local", () => update());
+    // a replay: the game starts again
+    net.addTypedListener("start", () => {
+      ui = addToLog(ui, styleText("dim", tuiSay("replayed")));
+      update();
+    });
     net.addTypedListener("play", ({ player, input, mine }) => {
       const s = state();
       if (!mine && s.simultaneous) {
@@ -186,7 +201,10 @@ export function runTui(game: State | NetSession) {
         const name = state().players?.[player]?.name ?? "";
         ui = addToLog(
           ui,
-          styleText("bold", `${name} played: ${input || "(pass)"}`),
+          styleText(
+            "bold",
+            say("play.played", { name, input: input || say("play.passed") }),
+          ),
         );
       }
       update();
@@ -207,6 +225,14 @@ export function runTui(game: State | NetSession) {
   stdin.setRawMode(true);
   stdin.resume();
   stdin.on("keypress", (_: string, key: Key = {}) => {
+    if (key.sequence === "`" && !ui.handOver) {
+      // shortcut for /shuffle, leaving the input as it is
+      if (handledEvent(state(), "shuffle")) {
+        submit("/shuffle");
+        draw();
+      }
+      return;
+    }
     const pageSize = Math.max(1, (stdout.rows || 24) - 5);
     const result = handleKey(ui, key, history, pageSize, maxScroll);
     ui = result.ui;

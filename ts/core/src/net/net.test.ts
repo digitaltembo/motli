@@ -1,6 +1,6 @@
 import test, { suite, TestContext } from "node:test";
 import { random, seededRandom, withRandom } from "../random";
-import { scrabble } from "../rulesets/scrabble";
+import { gridWords } from "../rulesets/rulesets";
 import {
   bag,
   dictionary,
@@ -82,7 +82,9 @@ suite("random", () => {
 suite("networked play", () => {
   const dict = dictionary("cat", "at", "it", "cats");
   const factory: GameFactory = (config) => (players) => {
-    const s = scrabble(dict, bag((config as { bag: string }).bag), { players });
+    const s = gridWords(dict, bag((config as { bag: string }).bag), {
+      players,
+    });
     // known racks, so the tests know what can be played; refills are random
     setHand(s, "hand:0", "catsixz");
     setHand(s, "hand:1", "itsdogx");
@@ -231,6 +233,64 @@ suite("networked play", () => {
     ]);
   });
 
+  test("replays the game once it's over, once however many ask", async (t: TestContext) => {
+    const { peers } = await startGame();
+    const [ann, bob] = peers;
+    const starts: number[] = [];
+    bob.session.addTypedListener("start", () => starts.push(starts.length));
+    const local: string[][] = [];
+    ann.session.addTypedListener("local", (s) => local.push(invalidKeys(s)));
+
+    ann.session.handleInput("/replay");
+    await flush();
+    t.assert.deepStrictEqual(local, [["invalid.notOver"]]);
+
+    ann.session.handleInput("cat 8h");
+    await flush();
+    bob.session.handleInput("/end");
+    await flush();
+    t.assert.ok(ann.session.state?.over && bob.session.state?.over);
+
+    // both ask at once; the game starts again only once
+    ann.session.handleInput("/replay");
+    bob.session.handleInput("/replay");
+    await flush();
+    t.assert.deepStrictEqual(starts, [0]);
+    for (const { session } of peers) {
+      t.assert.ok(!session.state?.over);
+      t.assert.strictEqual(session.state?.turn, 0);
+      t.assert.deepStrictEqual(
+        session.state?.players?.map((p) => [p.name, p.score.value]),
+        [
+          ["ann", 0],
+          ["bob", 0],
+        ],
+      );
+    }
+    t.assert.strictEqual(
+      tileSet(ann.session.state!, "bag").tiles.map(String).join(""),
+      tileSet(bob.session.state!, "bag").tiles.map(String).join(""),
+    );
+
+    // plays are numbered afresh, and still reach everyone
+    ann.session.handleInput("cat 8h");
+    await flush();
+    t.assert.deepStrictEqual(bob.plays.slice(-1), ["cat 8h"]);
+    t.assert.strictEqual(bob.session.state?.turn, 1);
+  });
+
+  test("doesn't replay once a player has left", async (t: TestContext) => {
+    const { peers } = await startGame(3);
+    const [ann, bob] = peers;
+    bob.client.close();
+    await flush();
+    ann.session.handleInput("/replay");
+    await flush();
+    t.assert.deepStrictEqual(invalidKeys(ann.session.state!), [
+      "invalid.replayLeft",
+    ]);
+  });
+
   test("turns away players once started, and keeps names distinct", async (t: TestContext) => {
     const relay = new Relay({ players: 2, config });
     const a = connect(relay, "ann");
@@ -259,7 +319,7 @@ suite("networked play", () => {
     await flush();
     t.assert.deepStrictEqual(received, [
       { type: "error", message: "Invalid message" },
-      { type: "error", message: "The game hasn't started" },
+      { type: "error", message: "The game hasn't started yet" },
     ]);
   });
 });

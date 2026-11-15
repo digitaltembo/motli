@@ -116,29 +116,74 @@ export function indexAt(board: TileSet, coords: number[]): number {
   return index < board.tiles.length ? index : -1;
 }
 
-/** Index `delta` cells from the index along the axis, or -1 if that's off the board */
+/**
+ * A line words can run along: the step along each axis from one letter to the next. The
+ * axes themselves are lines (e.g. [1, 0] across and [0, 1] down on a 2d board), and so are
+ * diagonals (e.g. [1, 1], diagonally down)
+ */
+export type Line = number[];
+
+/** The lines along each axis of a board with the given number of dimensions */
+export function axisLines(dimensions: number): Line[] {
+  return Array.from({ length: dimensions }, (_, axis) =>
+    Array.from({ length: dimensions }, (_, i) => (i === axis ? 1 : 0)),
+  );
+}
+
+/** Lines on a 2d board, by name. Coordinates are [column, row] */
+export const LINES_2D = {
+  across: [1, 0],
+  down: [0, 1],
+  "diagonal-down": [1, 1],
+  "diagonal-up": [1, -1],
+} as const satisfies Record<string, Line>;
+export type LineName = keyof typeof LINES_2D;
+
+function lineOf(board: TileSet, axis: Axis | Line): Line {
+  return Array.isArray(axis)
+    ? axis
+    : axisLines(shape(board).length)[axisOf(axis)];
+}
+
+/** The lines a board's words run along, defaulting to its axes */
+function linesOf(board: TileSet, lines?: Line[]) {
+  return lines ?? axisLines(shape(board).length);
+}
+
+/** Index `delta` cells from the index along the axis (or line), or -1 if that's off the board */
 export function offset(
   board: TileSet,
   index: number,
-  axis: Axis,
+  axis: Axis | Line,
   delta: number,
 ): number {
-  const coords = coordsAt(board, index);
-  coords[axisOf(axis)] += delta;
-  return indexAt(board, coords);
+  const line = lineOf(board, axis);
+  return indexAt(
+    board,
+    coordsAt(board, index).map((c, i) => c + (line[i] ?? 0) * delta),
+  );
 }
 
-/** Indices of the cells a word of the given length would cover, or null if it runs off the board */
+/**
+ * Indices of the cells a word of the given length would cover, or null if it runs off the
+ * board. The position's axis numbers one of the lines, which are the board's axes by default
+ */
 export function cellsOf(
   board: TileSet,
   { start, axis }: NdPosition,
   length: number,
+  lines?: Line[],
 ): number[] | null {
+  const line = linesOf(board, lines)[axis];
+  if (line == null) {
+    return null;
+  }
   const cells: number[] = [];
   for (let i = 0; i < length; i++) {
-    const coords = [...start];
-    coords[axis] += i;
-    const index = indexAt(board, coords);
+    const index = indexAt(
+      board,
+      start.map((c, a) => c + (line[a] ?? 0) * i),
+    );
     if (index < 0) {
       return null;
     }
@@ -147,12 +192,19 @@ export function cellsOf(
   return cells;
 }
 
-/** Indices of the orthogonal neighbors of a cell (2 per axis) that are within the board */
-export function neighbors(board: TileSet, index: number): number[] {
+/**
+ * Indices of a cell's neighbors along the lines (by default orthogonal: 2 per axis) that
+ * are within the board
+ */
+export function neighbors(
+  board: TileSet,
+  index: number,
+  lines?: Line[],
+): number[] {
   const out: number[] = [];
-  for (let axis = 0; axis < shape(board).length; axis++) {
+  for (const line of linesOf(board, lines)) {
     for (const delta of [-1, 1]) {
-      const n = offset(board, index, axis, delta);
+      const n = offset(board, index, line, delta);
       if (n >= 0) {
         out.push(n);
       }
@@ -162,22 +214,23 @@ export function neighbors(board: TileSet, index: number): number[] {
 }
 
 /**
- * The contiguous run of non-empty tiles passing through the index along the axis
+ * The contiguous run of non-empty tiles passing through the index along the axis (or line)
  * @returns ordered indices of the run (empty if the index itself is empty)
  */
 export function runThrough(
   board: TileSet,
   index: number,
-  axis: Axis,
+  axis: Axis | Line,
 ): number[] {
   if (board.tiles[index]?.empty !== false) {
     return [];
   }
+  const line = lineOf(board, axis);
   let first = index;
   for (
-    let prev = offset(board, first, axis, -1);
+    let prev = offset(board, first, line, -1);
     prev >= 0 && !board.tiles[prev].empty;
-    prev = offset(board, first, axis, -1)
+    prev = offset(board, first, line, -1)
   ) {
     first = prev;
   }
@@ -185,7 +238,7 @@ export function runThrough(
   for (
     let i = first;
     i >= 0 && !board.tiles[i].empty;
-    i = offset(board, i, axis, 1)
+    i = offset(board, i, line, 1)
   ) {
     run.push(i);
   }
@@ -197,20 +250,20 @@ export function spell(board: TileSet, indices: number[]) {
   return indices.map((i) => board.tiles[i].values[0] ?? "").join("");
 }
 
-/** Every run of 2 or more non-empty tiles on the board, along every axis */
-export function allRuns(board: TileSet): number[][] {
+/** Every run of 2 or more non-empty tiles on the board, along every line (by default, axis) */
+export function allRuns(board: TileSet, lines?: Line[]): number[][] {
   const runs: number[][] = [];
-  for (let axis = 0; axis < shape(board).length; axis++) {
+  for (const line of linesOf(board, lines)) {
     board.tiles.forEach((tile, index) => {
       if (tile.empty) {
         return;
       }
       // only start runs at their first tile
-      const prev = offset(board, index, axis, -1);
+      const prev = offset(board, index, line, -1);
       if (prev >= 0 && !board.tiles[prev].empty) {
         return;
       }
-      const run = runThrough(board, index, axis);
+      const run = runThrough(board, index, line);
       if (run.length > 1) {
         runs.push(run);
       }
@@ -219,54 +272,67 @@ export function allRuns(board: TileSet): number[][] {
   return runs;
 }
 
+/** Whether the difference between two cells' coordinates is a positive multiple of the line */
+function along(line: Line, diff: number[]) {
+  const i = line.findIndex((l) => l !== 0);
+  const k = i < 0 ? 0 : diff[i] / line[i];
+  return k > 0 && diff.every((d, a) => d === (line[a] ?? 0) * k);
+}
+
 /**
  * The words formed by the provided (newly placed) indices: the run along the line
- * they were placed in, and every run along the other axes through each of them
+ * they were placed in, and every run along the other lines (by default, axes) through
+ * each of them
  * @returns runs of length 2 or more, each as an ordered list of indices
  */
-export function runsFormedBy(board: TileSet, placed: number[]): number[][] {
+export function runsFormedBy(
+  board: TileSet,
+  placed: number[],
+  lines?: Line[],
+): number[][] {
   if (placed.length === 0) {
     return [];
   }
-  const axes = shape(board).length;
-  const first = coordsAt(board, placed[0]);
-  let main: number;
+  const all = linesOf(board, lines);
+  let main = 0;
   if (placed.length > 1) {
-    // the axis the placed tiles vary along
-    const second = coordsAt(board, placed[1]);
-    main = first.findIndex((c, i) => c !== second[i]);
+    const first = coordsAt(board, placed[0]);
+    const diff = coordsAt(board, placed[1]).map((c, i) => c - first[i]);
+    main = Math.max(
+      0,
+      all.findIndex((line) => along(line, diff)),
+    );
   } else {
-    // a single tile could form a word along any axis
-    main = 0;
-    for (let axis = 0; axis < axes; axis++) {
-      if (runThrough(board, placed[0], axis).length > 1) {
-        main = axis;
-        break;
-      }
-    }
+    // a single tile could form a word along any line
+    const formed = all.findIndex(
+      (line) => runThrough(board, placed[0], line).length > 1,
+    );
+    main = Math.max(0, formed);
   }
-
   const runs: number[][] = [];
-  const mainRun = runThrough(board, placed[0], main);
+  const mainRun = runThrough(board, placed[0], all[main]);
   if (mainRun.length > 1) {
     runs.push(mainRun);
   }
   for (const i of placed) {
-    for (let axis = 0; axis < axes; axis++) {
-      if (axis === main) {
-        continue;
+    all.forEach((line, l) => {
+      if (l === main) {
+        return;
       }
-      const cross = runThrough(board, i, axis);
+      const cross = runThrough(board, i, line);
       if (cross.length > 1) {
         runs.push(cross);
       }
-    }
+    });
   }
   return runs;
 }
 
-/** Whether all non-empty tiles on the board are orthogonally connected */
-export function isConnected(board: TileSet) {
+/**
+ * Whether all non-empty tiles on the board are connected along the lines (by default,
+ * orthogonally)
+ */
+export function isConnected(board: TileSet, lines?: Line[]) {
   const filled = board.tiles.flatMap((t, i) => (t.empty ? [] : [i]));
   if (filled.length === 0) {
     return true;
@@ -275,7 +341,7 @@ export function isConnected(board: TileSet) {
   const queue = [filled[0]];
   while (queue.length > 0) {
     const i = queue.pop() as number;
-    for (const n of neighbors(board, i)) {
+    for (const n of neighbors(board, i, lines)) {
       if (!seen.has(n) && !board.tiles[n].empty) {
         seen.add(n);
         queue.push(n);
@@ -285,30 +351,50 @@ export function isConnected(board: TileSet) {
   return seen.size === filled.length;
 }
 
-/** Indices of the up to 8 neighbors (including diagonals) of a cell that are within the board */
+/** Indices of the neighbors of a cell, diagonals included, that are within the board (up to 8 on a 2d board, 26 on a cube...) */
 export function neighbors8(board: TileSet, index: number): number[] {
-  const [row, col] = board.coordsOf(index);
+  const at = coordsAt(board, index);
   const out: number[] = [];
-  for (let dRow = -1; dRow <= 1; dRow++) {
-    for (let dCol = -1; dCol <= 1; dCol++) {
-      if (dRow === 0 && dCol === 0) {
-        continue;
-      }
-      const i = board.indexOf(row + dRow, col + dCol);
-      if (i >= 0) {
-        out.push(i);
-      }
+  // every step of -1, 0 or 1 along each axis, but staying put
+  const steps = 3 ** at.length;
+  for (let step = 0; step < steps; step++) {
+    let rest = step;
+    const coords = at.map((c) => {
+      const d = (rest % 3) - 1;
+      rest = Math.floor(rest / 3);
+      return c + d;
+    });
+    if (coords.every((c, i) => c === at[i])) {
+      continue;
+    }
+    const i = indexAt(board, coords);
+    if (i >= 0) {
+      out.push(i);
     }
   }
   return out;
 }
 
+export type PathOpts = {
+  /** Whether diagonal neighbors are adjacent (default true) */
+  diagonals: boolean;
+  /** Whether a tile can be used more than once in a word (though never twice in a row) */
+  reuse: boolean;
+};
+
 /**
- * Finds a path of adjacent (including diagonally) tiles spelling the word, without
- * reusing a tile. Tiles may have multi-letter values (e.g. "qu")
+ * Finds a path of adjacent (by default including diagonally) tiles spelling the word, by
+ * default without reusing a tile. Tiles may have multi-letter values (e.g. "qu")
  * @returns ordered indices of the path, or null if the word can't be traced
  */
-export function findPath(board: TileSet, word: string): number[] | null {
+export function findPath(
+  board: TileSet,
+  word: string,
+  opts: Partial<PathOpts> = {},
+): number[] | null {
+  const { diagonals = true, reuse = false } = opts;
+  const adjacent = (index: number) =>
+    diagonals ? neighbors8(board, index) : neighbors(board, index);
   const visit = (
     index: number,
     rest: string,
@@ -327,8 +413,8 @@ export function findPath(board: TileSet, word: string): number[] | null {
       if (remaining === "") {
         return nextPath;
       }
-      for (const n of neighbors8(board, index)) {
-        if (!nextPath.includes(n)) {
+      for (const n of adjacent(index)) {
+        if (reuse || !nextPath.includes(n)) {
           const found = visit(n, remaining, nextPath);
           if (found) {
             return found;

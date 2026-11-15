@@ -2,6 +2,7 @@ import { styleText } from "node:util";
 import { State } from "@motli/core";
 import { help, renderScores, renderTiles, t } from "@motli/cli/src/lib";
 import { fit, visibleWidth, wrap } from "./ansi";
+import { tuiSay } from "./text";
 
 /** State of the interface itself, separate from the game */
 export type UiState = {
@@ -41,7 +42,12 @@ export type Frame = {
 };
 
 function titleBar(s: State, ui: UiState, width: number) {
-  const title = ` motli · ${s.game ?? "game"}${ui.clock ? ` · ${ui.clock} left` : ""}`;
+  const clock = ui.clock
+    ? tuiSay("titleClock", {
+        clock: t({ key: "message.timeLeft", opts: { time: ui.clock } }),
+      })
+    : "";
+  const title = tuiSay("title", { game: s.game ?? tuiSay("untitled") }) + clock;
   const scores = `${renderScores(s)} `;
   const space = Math.max(1, width - visibleWidth(title) - visibleWidth(scores));
   return styleText("inverse", fit(title + " ".repeat(space) + scores, width));
@@ -105,7 +111,7 @@ export function composeFrame(
   const height = Math.max(1, rows - 3);
   let board: string[];
   if (ui.showHelp) {
-    board = wrap(help(s.game), Math.min(cols, HELP_WIDTH));
+    board = wrap(help(s), Math.min(cols, HELP_WIDTH));
   } else {
     board = renderTiles(s, {
       revealPrivate: !ui.handOver,
@@ -177,7 +183,7 @@ export function composeFrame(
     const scroll = Math.min(ui.scroll, maxScroll);
     const marker = styleText(
       "dim",
-      `${scroll > 0 ? "↑" : " "} ${scroll < maxScroll ? "↓" : " "} PgUp/PgDn`,
+      `${scroll > 0 ? "↑" : " "} ${scroll < maxScroll ? "↓" : " "} ${tuiSay("scroll")}`,
     );
     block[0] =
       fit(block[0] ?? "", Math.max(0, blockWidth - visibleWidth(marker) - 1)) +
@@ -195,11 +201,9 @@ export function composeFrame(
 
   // shorter hints for narrow terminals
   const hintText =
-    [
-      "/help · PgUp/PgDn scroll · ↑/↓ history · Ctrl-C quit",
-      "/help · PgUp/PgDn · Ctrl-C quit",
-      "/help",
-    ].find((h) => h.length <= cols) ?? "";
+    (["hints", "hintsShort", "hintsShortest"] as const)
+      .map((key) => tuiSay(key))
+      .find((h) => h.length <= cols) ?? "";
   const hints = styleText(
     "dim",
     fit(pad(Math.floor((cols - hintText.length) / 2)) + hintText, cols),

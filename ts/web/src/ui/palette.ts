@@ -8,11 +8,11 @@ import type { Skin } from "./skins";
  */
 
 /**
- * - bonus-1 to bonus-4: cells worth more, from least to most (scrabble's premium squares)
- * - good: right (wordle's letter in the right place)
- * - near: partly right, or required (wordle's letter in the wrong place, the spelling
- *   bee's center letter)
- * - miss: wrong, or used up (wordle's letter not in the answer)
+ * - bonus-1 to bonus-4: cells worth more, from least to most (gridwords' premium squares)
+ * - good: right (wordguess's letter in the right place)
+ * - near: partly right, or required (wordguess's letter in the wrong place, MixWords'
+ *   center letter)
+ * - miss: wrong, or used up (wordguess's letter not in the answer)
  */
 export const TONES = [
   "bonus-1",
