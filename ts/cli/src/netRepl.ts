@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline";
 import { styleText } from "node:util";
-import { NetSession } from "@motli/core";
+import { ChatEvent, NetSession } from "@motli/core";
 import { display, renderStatus } from "./display";
 import { help, t } from "./labels";
 import { shutdown } from "./net";
@@ -32,7 +32,7 @@ export function netRepl(session: NetSession) {
     switch (command) {
       case "h":
       case "help":
-        console.log(help(state()));
+        console.log(help(state(), true));
         break;
       case "suggest":
         console.log(suggestion(state(), session.me));
@@ -76,9 +76,13 @@ export function netRepl(session: NetSession) {
     draw();
   });
   session.addTypedListener("left", () => draw());
+  session.addTypedListener("chat", (chat) => {
+    console.log(styleText("cyan", chatLine(chat)));
+    prompt();
+  });
   // a replay: the game starts again
   session.addTypedListener("start", (s) => {
-    console.log(`\n${say("play.replayed")}\n\n${help(s)}`);
+    console.log(`\n${say("play.replayed")}\n\n${help(s, true)}`);
     draw(s);
   });
   session.addTypedListener("error", (message) =>
@@ -108,6 +112,15 @@ export function netRepl(session: NetSession) {
   rl.on("SIGINT", leave);
   process.on("SIGINT", leave);
 
-  console.log(help(state()));
+  console.log(help(state(), true));
   draw();
+}
+
+/** A chat message, as shown to this surface's player */
+export function chatLine({ from, text, to, mine }: ChatEvent) {
+  return to == null
+    ? say("play.chat", { name: from, text })
+    : mine
+      ? say("play.chatTo", { name: to, text })
+      : say("play.chatFrom", { name: from, text });
 }

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Skin } from "./skins";
 
 /**
@@ -11,7 +12,7 @@ import type { Skin } from "./skins";
  * - bonus-1 to bonus-4: cells worth more, from least to most (gridwords' premium squares)
  * - good: right (wordguess's letter in the right place)
  * - near: partly right, or required (wordguess's letter in the wrong place, MixWords'
- *   center letter)
+ *   required tiles)
  * - miss: wrong, or used up (wordguess's letter not in the answer)
  */
 export const TONES = [
@@ -25,16 +26,46 @@ export const TONES = [
 ] as const;
 export type Tone = (typeof TONES)[number];
 
-/** The tone for a tile or cell's colors (core's numbers, 1 to 7, in TONES order) */
+/**
+ * The tone for a tile or cell's colors (core's numbers, 1 to 7, in TONES order). A tile
+ * marked for each of several boards (0 where nothing's known) only has one if every board
+ * that knows something agrees; splitTone draws the rest
+ */
 export function toneOf(colors: number[]): Tone | undefined {
-  const c = colors[0];
-  return c == null ? undefined : TONES[c - 1];
+  const known = colors.length > 1 ? colors.filter((c) => c > 0) : colors;
+  const c = known[0];
+  return c == null || known.some((k) => k !== c) ? undefined : TONES[c - 1];
 }
 
 /** The class marking a tile or cell with its tone (styles.css colors it) */
 export function toneClass(colors: number[]) {
   const tone = toneOf(colors);
   return tone ? `tone-${tone}` : "";
+}
+
+/**
+ * How a tile marked once for each of several boards (a key, in wordguess with several
+ * words) is drawn: its tone on each board side by side, in board order (untried ones
+ * plain). Undefined when it's marked the same everywhere, so its tone class is enough
+ */
+export function splitTone(colors: number[]): CSSProperties | undefined {
+  if (colors.length < 2 || colors.every((c) => c === colors[0])) {
+    return undefined;
+  }
+  const tones = colors.map((c) => TONES[c - 1] as Tone | undefined);
+  const share = 100 / tones.length;
+  const stops = tones.map((t, i) => {
+    const fill = t ? `var(--${t})` : "var(--tile)";
+    return `${fill} ${i * share}% ${(i + 1) * share}%`;
+  });
+  // the ink of the tone covering the most of it
+  const counts = new Map<Tone | undefined, number>();
+  tones.forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1));
+  const most = [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  return {
+    background: `linear-gradient(to right, ${stops.join(", ")})`,
+    color: most ? `var(--${most}-ink)` : "var(--tile-ink)",
+  };
 }
 
 /** Labels printed on bonus cells, by tone */

@@ -58,6 +58,7 @@ A square grid (or cube, or more dimensions) of tiles drawn at random from the ti
 | `size` | `4` | Tiles along each side |
 | `dimensions` | `2` | Number of dimensions: 2 for a square grid, 3 for a cube... |
 | `qu` | `true` | Turn "q" tiles into "qu", since a lone q is nearly unplayable |
+| `letters` | `null` | Specific letters, one per cell row by row, instead of random tiles (scored as the tile set scores them) |
 
 ### pool
 
@@ -70,15 +71,16 @@ Tiles face up in the middle of the table, for anyone to use.
 
 ### letter-puzzle
 
-A set of distinct letters, one of them the center, chosen so that there are plenty of words to find.
+A set of distinct letters, the first of them required in every word, chosen so that there are plenty of words to find.
 
 | Parameter | Default | |
 | --- | --- | --- |
 | `name` | `"letters"` | Name of the tile set |
 | `letters` | `7` | How many distinct letters |
+| `required` | `1` | How many of the letters (the first ones) are required tiles, which every word must use |
 | `min-answers` | `15` | Fewest words a puzzle may have |
 | `exclude-s` | `true` | Leave out "s", which makes plurals of everything |
-| `given` | `null` | Specific letters to use, center first, instead of a random puzzle |
+| `given` | `null` | Specific letters to use, required tiles first, instead of a random puzzle |
 
 ### hidden-words
 
@@ -93,19 +95,22 @@ A grid of letters with words hidden in it, and the list of words to find.
 | `diagonals` | `true` | Whether words can run diagonally |
 | `backwards` | `true` | Whether words can run backwards |
 | `words` | `null` | Specific words to hide, instead of random ones |
+| `grid` | `null` | The whole grid, its letters row by row, instead of filling it in around the words; the words must each be in it once |
 
 ### secret-word
 
-A word chosen at random and kept hidden, for players to guess.
+Words chosen at random and kept hidden, for players to guess (one, or several to guess all at once).
 
 | Parameter | Default | |
 | --- | --- | --- |
-| `length` | `5` | How many letters it has |
+| `length` | `5` | How many letters each has |
+| `count` | `1` | How many words there are, each guessed on its own board |
 | `answer` | `null` | A specific word, instead of a random one |
+| `answers` | `null` | Specific words, instead of random ones (setting how many there are) |
 
 ### guess-grid
 
-Rows to write guesses of the secret word in, one per guess, and a keyboard showing what's known about each letter.
+Rows to write guesses of the secret word in, one per guess (a board of them per word, when there are several), and a keyboard showing what's known about each letter.
 
 | Parameter | Default | |
 | --- | --- | --- |
@@ -163,7 +168,7 @@ Type a word spelled with a set of letters.
 
 ### guess
 
-Type a guess of the secret word into the next row of the guess grid.
+Type a guess of the secret word into the next row of the guess grid (on every board not yet solved).
 
 ### anagram
 
@@ -208,7 +213,7 @@ Every word must use a letter.
 
 | Parameter | Default | |
 | --- | --- | --- |
-| `letter` | `"center"` | The letter, or "center" for the puzzle's center letter |
+| `letter` | `"required"` | The letter, or "required" for the puzzle's required tiles |
 
 ### not-repeated
 
@@ -267,7 +272,11 @@ Draw tiles to fill the rack back up.
 
 ### mark-letters
 
-Mark each letter of a guess, and its key: right letter in the right place, in the secret word elsewhere, or not in it.
+Mark each letter of a guess, and its key: right letter in the right place, in the secret word elsewhere, or not in it. With several words, each key is marked for each board. Or, with marks: counts, mark only how many letters are right, beside the row, and not which (keys are just marked used).
+
+| Parameter | Default | |
+| --- | --- | --- |
+| `marks` | `"letters"` | letters: mark each letter of a guess, and its key. counts: beside each guess, only as many marks as there are letters in the right place, and then letters in the word elsewhere, without saying which; keys are only marked as used |
 
 ### mark-found
 
@@ -323,7 +332,7 @@ Plays stay on the board, unscored, until /draw: once the hand is empty and the g
 | Parameter | Default | |
 | --- | --- | --- |
 | `set` | `"hand"` | The tiles to shuffle |
-| `keep-first` | `false` | Leave the first tile where it is (e.g. a puzzle's center letter) |
+| `keep-first` | `0` | How many tiles at the start to leave where they are (e.g. a puzzle's required tiles) |
 
 ### flip
 
@@ -410,7 +419,7 @@ The game ends once every word there is to find (a puzzle's answers, or the words
 
 ### solved
 
-The game ends when the secret word is guessed, scoring a point for each row left, and one for the row it was guessed in.
+The game ends when every secret word is guessed, scoring a point for each row left after each, and one for the row it was guessed in.
 
 ### out-of-guesses
 

@@ -12,6 +12,7 @@ export {
   isMultiplayerGame,
   makeGame,
   needsTiles,
+  puzzleSetter,
 } from "./library";
 export type { MakeGameOpts } from "./library";
 export {
@@ -21,6 +22,21 @@ export {
   resolveOptions,
 } from "./definition";
 export { gameSchema } from "./schema";
+export { dailySeed, dayOf, makeDaily } from "./daily";
+export {
+  canShare,
+  checkPuzzles,
+  currentPuzzle,
+  decodeSharedGame,
+  encodeSharedGame,
+  makeShared,
+  PERIODS,
+  puzzleKind,
+  shareGame,
+  splitPuzzles,
+  startOfDay,
+} from "./shared";
+export type { Overrides, SharedGame } from "./shared";
 export { BUILTIN_GAME_FILES };
 
 let builtin: GameLibrary | undefined;

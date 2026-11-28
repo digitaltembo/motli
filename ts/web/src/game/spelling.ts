@@ -89,6 +89,11 @@ export function typeText(
   const marking = singleUse(s);
   let out = segments;
   for (const ch of text) {
+    // chat messages are just text, not spelled with tiles
+    if (/^\/(m|message)(:|\s)/.test(inputOf(out))) {
+      out = [...out, { text: ch }];
+      continue;
+    }
     const last = out[out.length - 1];
     const lastValue = last?.tile && valueOf(s, last.tile);
     // the rest of a multi-letter tile ("u" after the "q" of "qu")

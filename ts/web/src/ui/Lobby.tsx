@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { DIFFICULTY_NAMES, NetSession, PeerInfo } from "@motli/core";
 import { Hosting, Joining, Seat } from "../net/online";
 import { CodeError } from "../net/codes";
+import { linksAreLocal, lobbyJoinUrl, lobbyLink } from "../net/server";
+import { QrCode } from "./QrCode";
 import { say, sayNodes } from "../text";
 
 export type LobbyState =
@@ -24,23 +26,28 @@ export function Lobby({
     <div className="overlay">
       <section className="card lobby" aria-label={say("lobby.label")}>
         {lobby.kind === "host" ? (
+          <HostLobby
+            lobby={lobby}
+            joined={players?.list.length ?? (lobby.hosting.watching ? 0 : 1)}
+          />
+        ) : lobby.joining.lobby ? (
           <>
-            <h2>{say("lobby.invite")}</h2>
+            <h2>{say("lobby.joining")}</h2>
             <p className="hint">
-              {sayNodes("lobby.inviteHint", {
-                command: <code>npm run tui -- --join &lt;code&gt;</code>,
-              })}
+              {say("lobby.joinedLobby", { code: lobby.joining.lobby })}
             </p>
-            {Array.from({ length: lobby.players - 1 }, (_, i) => (
-              <SeatCard key={i} number={i + 2} hosting={lobby.hosting} />
-            ))}
+            {!session && (
+              <p className="status" aria-live="polite">
+                {say("lobby.connectingToHost")}
+              </p>
+            )}
           </>
         ) : (
           <>
             <h2>{say("lobby.joining")}</h2>
             <p className="hint">{say("lobby.sendReply")}</p>
             <CodeBox
-              code={lobby.joining.reply}
+              code={lobby.joining.reply ?? ""}
               label={say("lobby.yourReply")}
             />
             {!session && (
@@ -72,6 +79,113 @@ export function Lobby({
         </div>
       </section>
     </div>
+  );
+}
+
+/**
+ * The host's side: the lobby's code for players to join with, if there's a lobby, and
+ * otherwise (or if they'd rather) a seat for each player to invite by hand
+ */
+function HostLobby({
+  lobby,
+  joined,
+}: {
+  lobby: Extract<LobbyState, { kind: "host" }>;
+  /** Players in the game so far, the host included (unless it's only showing the board) */
+  joined: number;
+}) {
+  const { hosting, players } = lobby;
+  const [byHand, setByHand] = useState(false);
+  // the host is player 1, unless it's only showing the board
+  const first = hosting.watching ? 1 : 2;
+  const seats = Array.from({ length: hosting.seats }, (_, i) => (
+    <SeatCard key={i} number={i + first} hosting={hosting} />
+  ));
+  const watchingHint = hosting.watching && (
+    <p className="hint">{say("lobby.watchingHint")}</p>
+  );
+  const handHint = (
+    <p className="hint">
+      {sayNodes("lobby.inviteHint", {
+        command: <code>npm run tui -- --join &lt;code&gt;</code>,
+      })}
+    </p>
+  );
+  if (!hosting.lobby) {
+    return (
+      <>
+        <h2>{say("lobby.invite")}</h2>
+        {watchingHint}
+        {hosting.lobbyError && (
+          <p className="form-error">
+            {say("lobby.couldntOpen", { error: hosting.lobbyError })}
+          </p>
+        )}
+        {handHint}
+        {seats}
+      </>
+    );
+  }
+  const joinUrl = lobbyJoinUrl(hosting.lobby.code, hosting.lobby.password);
+  return (
+    <>
+      <h2>{say("lobby.invite")}</h2>
+      {watchingHint}
+      {joined < players && (
+        <figure className="lobby-qr">
+          <QrCode text={joinUrl} label={say("lobby.qrLabel")} />
+          <figcaption className="hint">
+            {say(
+              hosting.lobby.password ? "lobby.qrHintPassword" : "lobby.qrHint",
+            )}
+            {linksAreLocal() && (
+              <span className="form-error"> {say("lobby.qrLocal")}</span>
+            )}
+          </figcaption>
+        </figure>
+      )}
+      <p className="hint">
+        {sayNodes("lobby.codeHint", {
+          command: (
+            <code>npm run tui -- --join {lobbyLink(hosting.lobby.code)}</code>
+          ),
+        })}
+      </p>
+      <CodeBox code={hosting.lobby.code} label={say("lobby.code")} short />
+      {hosting.lobby.password && (
+        <p className="hint">
+          {say("lobby.password", { password: hosting.lobby.password })}
+        </p>
+      )}
+      {joined < players && (
+        <p className="seat-computer">
+          {say("seat.orComputer")}{" "}
+          {DIFFICULTY_NAMES.map((d) => (
+            <button
+              key={d}
+              type="button"
+              className="text-button"
+              onClick={() => hosting.addComputer(d)}
+            >
+              {say(`difficulty.${d}`)}
+            </button>
+          ))}
+        </p>
+      )}
+      <details
+        className="by-hand"
+        onToggle={(e) => setByHand((e.target as HTMLDetailsElement).open)}
+      >
+        <summary>{say("lobby.byHand")}</summary>
+        {/* invites are only made once asked for, since each holds a connection open */}
+        {byHand && (
+          <>
+            {handHint}
+            {seats}
+          </>
+        )}
+      </details>
+    </>
   );
 }
 
@@ -219,18 +333,37 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
 }
 
 /** A code to send to someone, with a button to copy it */
-function CodeBox({ code, label }: { code: string; label: string }) {
+export function CodeBox({
+  code,
+  label,
+  short,
+}: {
+  code: string;
+  label: string;
+  /** A few characters, to read out, rather than a long code to paste */
+  short?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="code-box">
-      <textarea
-        className="code"
-        aria-label={label}
-        readOnly
-        rows={3}
-        value={code}
-        onFocus={(e) => e.target.select()}
-      />
+    <div className={short ? "code-box short" : "code-box"}>
+      {short ? (
+        <input
+          className="code lobby-code"
+          aria-label={label}
+          readOnly
+          value={code}
+          onFocus={(e) => e.target.select()}
+        />
+      ) : (
+        <textarea
+          className="code"
+          aria-label={label}
+          readOnly
+          rows={3}
+          value={code}
+          onFocus={(e) => e.target.select()}
+        />
+      )}
       <button
         type="button"
         className="text-button"

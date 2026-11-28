@@ -1,0 +1,91 @@
+# Publishes the web surface (ts/web) to GitHub Pages whenever a release is published.
+#
+# The dictionaries and tile sets the app loads come from go/corpus, which makes them from
+# multi-gigabyte Wiktionary dumps, so they aren't checked in or made here. Instead they're
+# taken from the release's own assets, or else from a release tagged `corpus-data` that holds
+# them (made once with: gh release create corpus-data go/corpus/data/en-letterpress-dict.json
+# go/corpus/data/en-norvig-100tiles.json go/corpus/data/we-simple-en-restricted-corpus.json).
+#
+# Pages has no motli server, so online games use invite codes swapped by hand.
+name: Deploy web to GitHub Pages
+
+on:
+  release:
+    types: [published]
+  # to redeploy by hand, from the default branch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deployment at a time, without cancelling one that's under way
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  DATA_DIR: go/corpus/data
+  # the files ts/web loads (see ts/web/vite.config.mts); the last is optional to the app
+  DATA_FILES: en-letterpress-dict.json en-norvig-100tiles.json we-simple-en-restricted-corpus.json
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # package-lock.json isn't checked in, so there's nothing for npm ci to install from
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Test
+        run: npm test --workspace ts/core && npm test --workspace ts/web
+
+      - name: Fetch corpus data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p "$DATA_DIR"
+          for file in $DATA_FILES; do
+            for release in $TAG corpus-data; do
+              if gh release download "$release" --repo "$GITHUB_REPOSITORY" \
+                  --pattern "$file" --dir "$DATA_DIR" --clobber 2>/dev/null; then
+                echo "$file: from release $release"
+                break
+              fi
+            done
+          done
+          for file in en-letterpress-dict.json en-norvig-100tiles.json; do
+            if [ ! -f "$DATA_DIR/$file" ]; then
+              echo "::error::$file isn't attached to this release or to a corpus-data release"
+              exit 1
+            fi
+          done
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      # served from a subpath (/<repo>/), unless the site has a custom domain
+      - name: Build
+        run: npm run build --workspace ts/web -- --base "${{ steps.pages.outputs.base_path }}/"
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ts/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

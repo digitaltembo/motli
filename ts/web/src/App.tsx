@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { NetSession, State } from "@motli/core";
+import { decodeSharedGame, NetSession, State } from "@motli/core";
 import { sound } from "./audio/sound";
 import {
   Corpus,
@@ -22,7 +22,9 @@ import { FlatTable } from "./flat/FlatTable";
 import { CommandBar, HandOver, HelpPanel, SidePanel, TopBar } from "./ui/Hud";
 import { EditRequest, NewGame, OnlineRequest } from "./ui/NewGame";
 import { Lobby, LobbyState } from "./ui/Lobby";
-import { host, join } from "./net/online";
+import { host, join, joinLobby } from "./net/online";
+import { isLobbyCode, sharedGames, sharedSets } from "./net/server";
+import { myShare } from "./ui/myShares";
 import { ViewControls } from "./ui/ViewControls";
 import { VolumeView } from "./ui/volumeRegistry";
 import { isVolumeBoard } from "./game/layout";
@@ -79,6 +81,44 @@ export function App() {
     loadCorpus().then(setCorpus, (e: Error) => setError(e.message));
   }, []);
 
+  // a link to something shared: a game (?game=<id>) to open in the editor, to save as one
+  // of your own, or a set game (?set=<id>) to play
+  const [linked] = useState(() => {
+    const search = globalThis.location?.search ?? "";
+    const game = sharedGames.linked(search);
+    const set = sharedSets.linked(search);
+    return game ? { game } : set ? { set } : undefined;
+  });
+  const [playing, setPlaying] = useState(linked != null);
+  useEffect(() => {
+    if (!corpus || !linked) {
+      return;
+    }
+    const opened = linked.game
+      ? sharedGames.load(linked.game).then((share) =>
+          setEditing({
+            text: share.content,
+            // shared from this browser, it can be updated from the editor
+            shared: myShare("games", share.id)?.id,
+          }),
+        )
+      : sharedSets
+          .load(linked.set!)
+          .then((share) =>
+            start({ ...options, shared: decodeSharedGame(share.content) }),
+          );
+    opened
+      .catch((e: Error) => setError(e.message))
+      .finally(() => {
+        setPlaying(false);
+        // so reloading doesn't open it again
+        const url = new URL(location.href);
+        url.searchParams.delete("game");
+        url.searchParams.delete("set");
+        history.replaceState(null, "", url);
+      });
+  }, [corpus, linked]);
+
   // before painting, so the page never shows without its colors
   useLayoutEffect(() => applyPalette(skin), [skin]);
   useEffect(() => {
@@ -97,8 +137,9 @@ export function App() {
       setState(game);
       setPlayed(opts);
       setGameId((n) => n + 1);
-      setOptions(opts);
-      store("motli.options", opts);
+      const { daily: _, shared: __, ...remembered } = opts;
+      setOptions(remembered);
+      store("motli.options", remembered);
       setChoosing(false);
       setError(undefined);
     } catch (e) {
@@ -144,6 +185,8 @@ export function App() {
           request.name,
           request.players,
           request.ice,
+          request.lobby,
+          request.watch,
         );
         leave();
         setOptions(request.options);
@@ -156,12 +199,15 @@ export function App() {
         setLobby(l);
         playWhenStarted(hosting.session, () => lobbyRef.current === l);
       } else {
-        const joining = await join(
-          corpus,
-          request.code,
-          request.name,
-          request.ice,
-        );
+        const joining = isLobbyCode(request.code)
+          ? await joinLobby(
+              corpus,
+              request.code,
+              request.password,
+              request.name,
+              request.ice,
+            )
+          : await join(corpus, request.code, request.name, request.ice);
         leave();
         const l: LobbyState = { kind: "join", joining };
         setLobby(l);
@@ -187,8 +233,12 @@ export function App() {
   if (error && !corpus) {
     return <div className="splash">{error}</div>;
   }
-  if (!corpus) {
-    return <div className="splash">{say("app.loading")}</div>;
+  if (!corpus || playing) {
+    return (
+      <div className="splash">
+        {say(playing ? "newGame.loadingShare" : "app.loading")}
+      </div>
+    );
   }
   return (
     <>
@@ -234,6 +284,7 @@ export function App() {
         (choosing || !state) && (
           <NewGame
             options={options}
+            corpus={corpus}
             onStart={start}
             onOnline={(r) => void goOnline(r)}
             onEdit={(request, choices) => {
@@ -283,7 +334,8 @@ function Playing({
   // typing works anywhere, as in the cli and tui
   const onKey = useCallback(
     (e: KeyboardEvent) => {
-      if (paused || e.metaKey || e.ctrlKey || e.altKey) {
+      // only showing the board, there's nothing to type
+      if (paused || game.watching || e.metaKey || e.ctrlKey || e.altKey) {
         return;
       }
       if (game.handOver) {
@@ -314,7 +366,10 @@ function Playing({
           game.history(1);
           break;
         case "`":
-          if (game.canShuffle) {
+          if (game.input.startsWith("/")) {
+            // part of a command, e.g. a chat message
+            game.type(e.key);
+          } else if (game.canShuffle) {
             game.command("/shuffle");
           }
           break;

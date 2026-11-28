@@ -41,11 +41,43 @@ type SessionEventMap = {
   error: string;
   /** The connection to the relay closed */
   closed: null;
+  /** A chat message, from this surface's player or another (`to` is set if it was private) */
+  chat: ChatEvent;
   /** Input that isn't a game command (e.g. /help), for the surface to handle */
   unhandledCommand: [string, string[]];
   /** Input was handled locally (rejected, or answered with choices) and not sent */
   local: State;
 };
+
+export type ChatEvent = {
+  /** Name of the player who sent it */
+  from: string;
+  text: string;
+  /** Name of the one player it was sent to, if it wasn't sent to everyone */
+  to?: string;
+  /** Whether this surface's player sent it */
+  mine: boolean;
+};
+
+/**
+ * Parses "/message <text>", "/m <text>" or "/m:<name> <text>" (to just that player), or
+ * returns undefined if the line isn't a chat command
+ */
+export function parseChat(
+  line: string,
+): { text: string; to?: string } | undefined {
+  const match = /^\/(?:m|message)(?::(\S*))?(?:\s+([\s\S]*))?$/.exec(
+    line.trim(),
+  );
+  if (match == null) {
+    return undefined;
+  }
+  const [, to, text = ""] = match;
+  return to == null ? { text: text.trim() } : { text: text.trim(), to };
+}
+
+/** Compares names ignoring case and spaces, so "/m:bobby" reaches "Bobby (2)"'s prefix */
+const nameKey = (name: string) => name.toLowerCase().replace(/\s+/g, "");
 
 /** Splits a line into a command and its arguments, as the Repl does */
 export function parseInput(line: string): [string, string[]] {
@@ -59,7 +91,11 @@ export function parseInput(line: string): [string, string[]] {
  * One player's view of a game played over a channel. Every surface runs its own copy of the
  * game, seeded the same, and applies every play the relay broadcasts, in order. Input is
  * checked locally first, so invalid plays and plays needing a choice (e.g. where to place a
- * word) never leave this surface; only plays that will succeed are sent
+ * word) never leave this surface; only plays that will succeed are sent.
+ *
+ * A session can also watch instead of play (`watch`), e.g. to show the board on a shared
+ * screen while the players play from their own: it follows the game like any other, with
+ * `me` at -1 (so it sees only what's public), but can't play or chat
  */
 export class NetSession extends TypedEventTarget<SessionEventMap> {
   /** The game, once started. Before then, undefined */
@@ -75,6 +111,8 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
   private round = 0;
   /** Whether a player has left, so the game can't be replayed with everyone */
   private someoneLeft = false;
+  /** Ids of players who have left, who can't be sent messages */
+  private gone = new Set<number>();
   private create?: CreateGame;
   private rng: Random = Math.random;
   private closed = false;
@@ -83,12 +121,17 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
   /** Messages are handled one at a time, since starting the game can take a while */
   private queue: Promise<void> = Promise.resolve();
 
+  /** Whether this surface is watching the game rather than playing in it */
+  readonly watching: boolean;
+
   constructor(
     private channel: Channel<ClientMessage, ServerMessage>,
     private createGame: GameFactory,
     name: string,
+    opts: { watch?: boolean } = {},
   ) {
     super();
+    this.watching = opts.watch === true;
     channel.onMessage((raw) => {
       this.queue = this.queue.then(() => this.receive(raw));
     });
@@ -97,7 +140,11 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
       clearTimeout(this.timer);
       this.dispatchTypedEvent("closed", null);
     });
-    channel.send({ type: "join", name });
+    channel.send(
+      this.watching
+        ? { type: "join", name, watch: true }
+        : { type: "join", name },
+    );
   }
 
   /** Whether this surface's player can play now: always, in games played at the same time */
@@ -163,7 +210,8 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
    */
   private scheduleEnd() {
     const endsAt = this.state?.endsAt;
-    if (endsAt == null) {
+    // the players end it; watchers can't play
+    if (endsAt == null || this.watching) {
       return;
     }
     const delay = Math.max(0, endsAt - this.elapsed()) + 100;
@@ -212,9 +260,67 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
     }
   }
 
+  /**
+   * Finds the player a private message is for: by name (ignoring case and spaces), or else
+   * the only one whose name starts with it
+   */
+  private recipient(name: string): { peer: PeerInfo } | { error: Label } {
+    const key = nameKey(name);
+    const others = this.players.filter(
+      (p) => p.id !== this.id && !this.gone.has(p.id),
+    );
+    const exact = others.filter((p) => nameKey(p.name) === key);
+    const matches = exact.length
+      ? exact
+      : others.filter((p) => key !== "" && nameKey(p.name).startsWith(key));
+    if (matches.length === 1) {
+      return { peer: matches[0] };
+    }
+    return {
+      error:
+        matches.length === 0
+          ? { key: "invalid.noSuchPlayer", opts: { name } }
+          : {
+              key: "invalid.ambiguousPlayer",
+              opts: { name, names: matches.map((p) => p.name).join(", ") },
+            },
+    };
+  }
+
+  /** Sends a chat message, to everyone or (by name) to one other player */
+  chat(text: string, to?: string) {
+    const fail = (label: Label) =>
+      this.state
+        ? this.reject(label)
+        : this.dispatchTypedEvent("error", t(label));
+    if (this.watching) {
+      return fail("invalid.watching");
+    }
+    if (text === "") {
+      return fail("invalid.chatFormat");
+    }
+    if (this.closed) {
+      return fail("invalid.disconnected");
+    }
+    if (to == null) {
+      this.channel.send({ type: "chat", text });
+      return;
+    }
+    const found = this.recipient(to);
+    if ("error" in found) {
+      return fail(found.error);
+    }
+    this.channel.send({ type: "chat", text, to: found.peer.id });
+  }
+
   /** Handles a line typed by this surface's player */
   handleInput = (line: string) => {
     const trimmed = line.trim();
+    const chat = parseChat(trimmed);
+    if (chat) {
+      this.chat(chat.text, chat.to);
+      return;
+    }
     const state = this.state;
     if (state == null) {
       this.dispatchTypedEvent("error", t("net.notStarted"));
@@ -233,6 +339,9 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
     if (!handledEvent(state, cmd)) {
       this.dispatchTypedEvent("unhandledCommand", [cmd, args]);
       return;
+    }
+    if (this.watching) {
+      return this.reject("invalid.watching");
     }
     if (this.closed) {
       return this.reject("invalid.disconnected");
@@ -333,8 +442,20 @@ export class NetSession extends TypedEventTarget<SessionEventMap> {
         });
         return;
       }
+      case "chat": {
+        const name = (id: number) =>
+          this.players.find((p) => p.id === id)?.name ?? "";
+        this.dispatchTypedEvent("chat", {
+          from: name(message.from),
+          text: message.text,
+          ...(message.to != null ? { to: name(message.to) } : {}),
+          mine: message.from === this.id,
+        });
+        return;
+      }
       case "left":
         this.someoneLeft = true;
+        this.gone.add(message.id);
         if (this.state && !this.state.over) {
           this.state = addMessages(
             { ...this.state, over: true, choices: undefined },

@@ -1,15 +1,29 @@
 import {
   builtinGames,
   GameConfig,
+  GameData,
   GameDefinition,
   gameMaker,
   GameLibrary,
+  canShare,
+  checkPuzzles,
+  currentPuzzle,
+  dayOf,
+  decodeSharedGame,
+  encodeSharedGame,
   isNetworkGame,
+  makeDaily,
+  makeShared,
   needsTiles,
+  Overrides,
+  puzzleKind,
+  shareGame,
+  splitPuzzles,
+  startOfDay,
   parseGameConfig as parseNetConfig,
   State,
 } from "@motli/core";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Args, dataFile } from "./parseArgs";
 import { loadDictionaryFromFile, loadTilesFromFile } from "./loader";
@@ -57,12 +71,19 @@ export function chosenOptions(args: Args): Record<string, string | number> {
 
 /** The settings in the arguments that decide what game is made, with absolute file paths */
 export function gameConfig(args: Args): GameConfig {
-  const path = (p?: string) => (p ? resolve(p) : undefined);
   const definition = loadDefinition(args.game);
   return {
     game: definition.id,
     definition,
     options: chosenOptions(args),
+    ...dataPaths(args),
+  };
+}
+
+/** The data files in the arguments, as absolute paths */
+function dataPaths(args: Args) {
+  const path = (p?: string) => (p ? resolve(p) : undefined);
+  return {
     dictionary: path(args.dictionary) as string,
     tiles: path(args.tiles),
     answers: path(args.answers),
@@ -93,6 +114,20 @@ export async function createGame(args: Args): Promise<State> {
  * it afresh each time it's called (with the same settings and players, e.g. for /replay)
  */
 export async function gameStarter(args: Args): Promise<() => State> {
+  if (args.shared != null) {
+    const shared = decodeSharedGame(readFileSync(args.shared, "utf8"));
+    // its own definition, so games written by whoever shared it can be played too
+    const make = await prepareGame({
+      game: shared.definition.id,
+      definition: shared.definition,
+      options: shared.options,
+      ...dataPaths(args),
+    });
+    const start = () => makeShared(shared, (o) => make(undefined, o));
+    // made now, so puzzles that can't be played yet (or any more) say so straight away
+    start();
+    return start;
+  }
   const config = gameConfig(args);
   const { definition } = config;
   let players = args.players as string[] | number | undefined;
@@ -107,8 +142,14 @@ export async function gameStarter(args: Args): Promise<() => State> {
     );
     players = undefined;
   }
+  const day = args.daily;
+  if (day != null && !definition.daily) {
+    throw new Error(say("games.noDaily", { game: definition.name }));
+  }
   const make = await prepareGame(config);
-  return () => make(players);
+  return day != null
+    ? () => makeDaily(definition, config.options, () => make(players), day)
+    : () => make(players);
 }
 
 /**
@@ -117,10 +158,14 @@ export async function gameStarter(args: Args): Promise<() => State> {
  */
 export async function prepareGame(
   config: GameConfig,
-): Promise<(players?: string[] | number) => State> {
-  const { definition } = config;
+): Promise<(players?: string[] | number, overrides?: Overrides) => State> {
+  return gameMaker(config, await loadGameData(config));
+}
+
+/** Loads the dictionary, and the tiles and answers if the game uses them */
+async function loadGameData(config: GameConfig): Promise<GameData> {
   const dictionary = await loadDictionaryFromFile(config.dictionary);
-  const tilesNeeded = needsTiles(definition);
+  const tilesNeeded = needsTiles(config.definition);
   if (tilesNeeded && !config.tiles) {
     throw new Error(say("games.needsTiles"));
   }
@@ -131,7 +176,50 @@ export async function prepareGame(
   const answers = config.answers
     ? await loadDictionaryFromFile(config.answers)
     : undefined;
-  return gameMaker(config, { dictionary, tiles, answers });
+  return { dictionary, tiles, answers };
+}
+
+/**
+ * Writes puzzles for the game chosen by the command line arguments to a file for other
+ * players (--share), from a file of them, one per line (--puzzles). Each is checked first
+ */
+export async function shareToFile(args: Args & { share: string }) {
+  const config = gameConfig(args);
+  const { definition, options } = config;
+  if (args.puzzles == null) {
+    throw new Error(say("games.needsPuzzles"));
+  }
+  const kind = puzzleKind(definition, options);
+  if (kind == null || !canShare(definition, options)) {
+    throw new Error(say("games.cantShare", { game: definition.name }));
+  }
+  const puzzles = splitPuzzles(
+    definition,
+    options,
+    readFileSync(args.puzzles === "-" ? 0 : args.puzzles, "utf8"),
+  );
+  const problems = checkPuzzles(
+    definition,
+    options,
+    puzzles,
+    await loadGameData(config),
+  );
+  if (problems.length) {
+    throw new Error(problems.join("\n"));
+  }
+  const shared = shareGame(definition, options, puzzles, {
+    from: args.starting ? startOfDay(args.starting) : startOfDay(dayOf()),
+    every: args.every,
+  });
+  writeFileSync(args.share, encodeSharedGame(shared));
+  const last = currentPuzzle(shared, new Date(8.64e15));
+  return say("games.shared", {
+    file: args.share,
+    count: puzzles.length,
+    game: definition.name,
+    from: new Date(shared.from).toLocaleString(),
+    until: last.status === "over" ? last.until.toLocaleString() : "",
+  });
 }
 
 /** The games there are, and their settings, for --list */
@@ -169,7 +257,11 @@ export function listGames(): string {
         });
       });
       return [
-        say("list.game", { id: def.id, name: def.name, who }),
+        say("list.game", {
+          id: def.id,
+          name: def.name,
+          who: def.daily ? `${who}${say("list.daily")}` : who,
+        }),
         `      ${def.description}`,
         ...options,
       ].join("\n");

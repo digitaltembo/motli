@@ -1,7 +1,7 @@
 import { emitKeypressEvents } from "node:readline";
 import { styleText } from "node:util";
 import { handledEvent, NetSession, Repl, State } from "@motli/core";
-import { say, shutdown, suggestion, t } from "@motli/cli/src/lib";
+import { chatLine, say, shutdown, suggestion, t } from "@motli/cli/src/lib";
 import { tuiSay } from "./text";
 import { composeFrame, initialUi, UiState } from "./layout";
 import { handleKey, History, Key } from "./keys";
@@ -210,6 +210,10 @@ export function runTui(game: State | NetSession, restart?: () => State) {
       update();
     });
     net.addTypedListener("left", () => update());
+    net.addTypedListener("chat", (chat) => {
+      ui = addToLog(ui, styleText("cyan", chatLine(chat)));
+      draw();
+    });
     net.addTypedListener("error", (message) =>
       update([styleText("red", message)]),
     );

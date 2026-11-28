@@ -40,6 +40,8 @@ export type Tableau = {
   lists: TileSet[];
   /** Sets only shown as a count, like the bag */
   counts: { title: string; count: number }[];
+  /** Sets shown beside a board, row for row, by the board's name (wordguess's marks) */
+  beside: Map<string, TileSet>;
 };
 
 /** Whether the set's tiles are laid out on a grid of cells */
@@ -60,6 +62,7 @@ export function tableau(s: State, viewer?: number): Tableau {
     words: [],
     lists: [],
     counts: [],
+    beside: new Map(),
   };
   const owned = new Map<number | undefined, TileSet[]>();
   for (const set of s.tileSets) {
@@ -67,7 +70,9 @@ export function tableau(s: State, viewer?: number): Tableau {
     if (!d.style || d.style === "hidden" || !visibleTo(set, viewer)) {
       continue;
     }
-    if (d.countOnly) {
+    if (d.beside) {
+      t.beside.set(d.beside, set);
+    } else if (d.countOnly) {
       t.counts.push({ title: d.title ?? set.name, count: set.filledCount });
     } else if (d.leftAlign) {
       t.lists.push(set);

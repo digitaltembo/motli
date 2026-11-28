@@ -6,7 +6,7 @@ import {
   resolveOptions,
   resolveParams,
 } from "./definition";
-import { Component, GameDefinition, SECTIONS, sectionOf } from "./types";
+import { Component, GameDefinition, SECTIONS, SetBy, sectionOf } from "./types";
 import {
   bag,
   board,
@@ -175,6 +175,27 @@ export function needsTiles(def: GameDefinition) {
 /** Whether the game can be played by several players: taking turns, or online at once */
 export function isMultiplayerGame(def: GameDefinition) {
   return def.players.max > 1;
+}
+
+/**
+ * The part of a game players can set when writing puzzles for others (e.g. the secret word),
+ * with its parameters as the settings make them; none for games without one
+ */
+export function puzzleSetter(
+  def: GameDefinition,
+  chosen: Record<string, unknown> = {},
+): { key: string; setBy: SetBy; params: Record<string, unknown> } | undefined {
+  const options = resolveOptions(def, chosen);
+  for (const { key: k, component, params, where } of componentsOf(def)) {
+    if (component.setBy) {
+      return {
+        key: k,
+        setBy: component.setBy,
+        params: resolveParams(component, params, options, where),
+      };
+    }
+  }
+  return undefined;
 }
 
 export type MakeGameOpts = BuildOpts & {

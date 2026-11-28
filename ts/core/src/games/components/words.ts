@@ -1,5 +1,6 @@
 import { random } from "../../random";
 import { Label, Score, State } from "../../types";
+import { lettersIn } from "../types";
 import { Tile, TILE_COLOR, TileSet } from "../../TileSet";
 import { submissionRule, validationRule, enterRule } from "../../rules/events";
 import { realWord } from "../../rules/validators/realWord";
@@ -303,39 +304,71 @@ function eligibleWords(g: GameBuilder, minLength: number) {
 function solutionsFor(
   words: { word: string; mask: number }[],
   letters: string,
+  required = 1,
 ) {
   const all = maskOf(letters);
-  const center = maskOf(letters[0]);
+  const needed = maskOf(letters.slice(0, required));
   return words
-    .filter(({ mask }) => (mask & ~all) === 0 && (mask & center) !== 0)
+    .filter(({ mask }) => (mask & ~all) === 0 && (mask & needed) === needed)
     .map(({ word }) => word);
 }
 
+/** Every way of choosing `k` of `items`, in order */
+function combinations<T>(items: T[], k: number): T[][] {
+  if (k === 0) {
+    return [[]];
+  }
+  return items.flatMap((item, i) =>
+    combinations(items.slice(i + 1), k - 1).map((rest) => [item, ...rest]),
+  );
+}
+
 /**
- * Generates puzzle letters (center first) from a random word using exactly `letterCount`
- * distinct letters, with a center letter that leaves at least `minAnswers` answers
+ * Generates puzzle letters (the required ones first) from a random word using exactly
+ * `letterCount` distinct letters, with `required` letters that leave at least `minAnswers`
+ * answers. If no puzzle has that many, the one with the most answers found is used.
  */
 export function generateBeeLetters(
   words: { word: string; mask: number }[],
-  opts: { letterCount: number; minAnswers: number; excludeS: boolean },
+  opts: {
+    letterCount: number;
+    required?: number;
+    minAnswers: number;
+    excludeS: boolean;
+  },
 ): string {
+  const required = Math.min(opts.required ?? 1, opts.letterCount);
   const sMask = maskOf("s");
   const pangrams = words.filter(
     ({ mask }) =>
       bitCount(mask) === opts.letterCount && !(opts.excludeS && mask & sMask),
   );
+  let best: { letters: string; answers: number } | undefined;
   for (let attempt = 0; attempt < 200 && pangrams.length > 0; attempt++) {
     const { word } = pangrams[Math.floor(random() * pangrams.length)];
     const distinct = [...new Set(word.split(""))];
-    const centers = distinct.filter(
-      (c) =>
-        solutionsFor(words, [c, ...distinct.filter((d) => d !== c)].join(""))
-          .length >= opts.minAnswers,
-    );
-    if (centers.length > 0) {
-      const center = centers[Math.floor(random() * centers.length)];
-      return [center, ...distinct.filter((d) => d !== center)].join("");
+    const puzzles = combinations(distinct, required).map((chosen) => {
+      const letters = [
+        ...chosen,
+        ...distinct.filter((d) => !chosen.includes(d)),
+      ].join("");
+      return {
+        letters,
+        answers: solutionsFor(words, letters, required).length,
+      };
+    });
+    const good = puzzles.filter((p) => p.answers >= opts.minAnswers);
+    if (good.length > 0) {
+      return good[Math.floor(random() * good.length)].letters;
     }
+    for (const p of puzzles) {
+      if (!best || p.answers > best.answers) {
+        best = p;
+      }
+    }
+  }
+  if (best) {
+    return best.letters;
   }
   throw new Error("Could not generate a MixWords puzzle");
 }
@@ -343,16 +376,35 @@ export function generateBeeLetters(
 export const letterPuzzle = component<{
   name: string;
   letters: number;
+  required: number;
   minAnswers: number;
   excludeS: boolean;
   given: string | null;
 }>({
   name: "letter-puzzle",
   section: "table",
-  doc: "A set of distinct letters, one of them the center, chosen so that there are plenty of words to find",
+  setBy: {
+    kind: "letters",
+    read: (text) => ({ given: lettersIn(text) }),
+    check: ({ given: letters = "" }, p) => {
+      if (new Set(letters).size !== letters.length) {
+        return `${letters} should have no letter twice`;
+      }
+      return letters.length === p.letters
+        ? undefined
+        : `${letters} should be ${p.letters} letters (the ${p.required === 1 ? "required one" : `${p.required} required ones`} first), not ${letters.length}`;
+    },
+  },
+
+  doc: "A set of distinct letters, the first of them required in every word, chosen so that there are plenty of words to find",
   params: {
     name: { type: "string", default: "letters", doc: "Name of the tile set" },
     letters: { type: "number", default: 7, doc: "How many distinct letters" },
+    required: {
+      type: "number",
+      default: 1,
+      doc: "How many of the letters (the first ones) are required tiles, which every word must use",
+    },
     minAnswers: {
       type: "number",
       default: 15,
@@ -366,18 +418,25 @@ export const letterPuzzle = component<{
     given: {
       type: "string",
       default: null,
-      doc: "Specific letters to use, center first, instead of a random puzzle",
+      doc: "Specific letters to use, required tiles first, instead of a random puzzle",
     },
   },
   build: (p, g) => {
+    if (p.required < 1 || p.required > p.letters) {
+      throw new Error(
+        `letter-puzzle needs between 1 and ${p.letters} required letters, not ${p.required}`,
+      );
+    }
+    const requiredTiles =
+      p.required === 1 ? "required tile" : `${p.required} required tiles`;
     // filled in once the shortest word allowed is known
     const letterSet = new TileSet(p.name, [], [], {
       style: "hand",
       boxed: true,
-      title: `${p.name} (center letter first)`,
+      title: `${p.name} (${requiredTiles} first)`,
     });
     g.addTileSet(letterSet);
-    let puzzle: { letters: string; solutions: string[] } | undefined;
+    let puzzle: Puzzle | undefined;
     const solve = () => {
       if (!puzzle) {
         const minLength = g.hasService("minLength")
@@ -388,10 +447,15 @@ export const letterPuzzle = component<{
           p.given?.toLowerCase() ??
           generateBeeLetters(words, {
             letterCount: p.letters,
+            required: p.required,
             minAnswers: p.minAnswers,
             excludeS: p.excludeS,
           });
-        puzzle = { letters, solutions: solutionsFor(words, letters) };
+        puzzle = {
+          letters,
+          required: p.required,
+          solutions: solutionsFor(words, letters, p.required),
+        };
       }
       return puzzle;
     };
@@ -399,26 +463,28 @@ export const letterPuzzle = component<{
     g.provide("solutions", () => solve().solutions);
     g.onFinalize(() => {
       const { letters } = solve();
-      letterSet.tiles = letters
-        .split("")
-        .map(
-          (l, i) =>
-            new Tile([l], { colors: i === 0 ? [TILE_COLOR.present] : [] }),
-        );
+      letterSet.tiles = letters.split("").map(
+        (l, i) =>
+          new Tile([l], {
+            colors: i < p.required ? [TILE_COLOR.present] : [],
+          }),
+      );
     });
     g.describe(
       "table",
-      `The ${p.name} has ${p.letters} letters; the first is its center.`,
+      p.required === 1
+        ? `The ${p.name} has ${p.letters} letters; the first is required.`
+        : `The ${p.name} has ${p.letters} letters; the first ${p.required} are required.`,
     );
   },
 });
 
+/** A letter puzzle: its letters (the `required` ones first), and its solutions */
+export type Puzzle = { letters: string; required: number; solutions: string[] };
+
 /** The letters of the puzzle and its solutions, from letter-puzzle */
 export function puzzleOf(g: GameBuilder, by: string) {
-  return g.service<() => { letters: string; solutions: string[] }>(
-    "puzzle",
-    by,
-  )();
+  return g.service<() => Puzzle>("puzzle", by)();
 }
 
 export const usesLetter = component<{ letter: string }>({
@@ -428,34 +494,41 @@ export const usesLetter = component<{ letter: string }>({
   params: {
     letter: {
       type: "string",
-      default: "center",
-      doc: 'The letter, or "center" for the puzzle\'s center letter',
+      default: "required",
+      doc: 'The letter, or "required" for the puzzle\'s required tiles',
     },
   },
   build: (p, g) => {
-    const letter = () =>
-      p.letter === "center"
-        ? puzzleOf(g, "uses-letter").letters[0]
-        : p.letter.toLowerCase();
+    const letters = () => {
+      if (p.letter !== "required") {
+        return [p.letter.toLowerCase()];
+      }
+      const { letters, required } = puzzleOf(g, "uses-letter");
+      return letters.slice(0, required).split("");
+    };
     g.rule(
       "check",
       validationRule({
         id: "requireLetter",
         label: "rules.requireLetter",
         handle: (s: State) => {
-          const l = letter();
-          return g.played(s).every((w) => w.includes(l))
-            ? s
-            : addValidationErrors(s, {
+          const required = letters();
+          for (const w of g.played(s)) {
+            const l = required.find((c) => !w.includes(c));
+            if (l) {
+              return addValidationErrors(s, {
                 label: { key: "invalid.missingLetter", opts: { letter: l } },
               });
+            }
+          }
+          return s;
         },
       }),
     );
     g.describe(
       "rules",
-      p.letter === "center"
-        ? "Every word must use the center letter."
+      p.letter === "required"
+        ? "Every word must use every required tile."
         : `Every word must use the letter ${p.letter.toUpperCase()}.`,
     );
   },

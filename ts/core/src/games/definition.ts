@@ -97,6 +97,7 @@ export function readDefinition(
     "end",
     "instructions",
     "notes",
+    "daily",
   ]);
   const named = typeof raw.id === "string" ? raw.id : source;
   if (raw.schema == null) {
@@ -127,6 +128,9 @@ export function readDefinition(
     if (typeof raw[key] !== "string" || !raw[key]) {
       fail(source, `needs a ${key}`);
     }
+  }
+  if (raw.daily != null && typeof raw.daily !== "boolean") {
+    fail(source, "daily should be true or false");
   }
   for (const key of ["instructions", "notes"]) {
     if (raw[key] != null && typeof raw[key] !== "string") {
@@ -210,6 +214,7 @@ export function readDefinition(
     end: components(source, "end", raw.end),
     instructions: raw.instructions as string | undefined,
     notes: raw.notes as string | undefined,
+    ...(raw.daily ? { daily: true } : {}),
   };
 }
 

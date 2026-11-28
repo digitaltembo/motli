@@ -223,7 +223,7 @@
                   ]
                 },
                 "guess": {
-                  "description": "Type a guess of the secret word into the next row of the guess grid",
+                  "description": "Type a guess of the secret word into the next row of the guess grid (on every board not yet solved)",
                   "anyOf": [
                     {
                       "$ref": "#/definitions/components/make/guess"
@@ -643,7 +643,7 @@
                       ]
                     },
                     "mark-letters": {
-                      "description": "Mark each letter of a guess, and its key: right letter in the right place, in the secret word elsewhere, or not in it",
+                      "description": "Mark each letter of a guess, and its key: right letter in the right place, in the secret word elsewhere, or not in it. With several words, each key is marked for each board. Or, with marks: counts, mark only how many letters are right, beside the row, and not which (keys are just marked used)",
                       "anyOf": [
                         {
                           "$ref": "#/definitions/components/then/mark-letters"
@@ -850,7 +850,7 @@
               ]
             },
             "letter-puzzle": {
-              "description": "A set of distinct letters, one of them the center, chosen so that there are plenty of words to find",
+              "description": "A set of distinct letters, the first of them required in every word, chosen so that there are plenty of words to find",
               "anyOf": [
                 {
                   "$ref": "#/definitions/components/table/letter-puzzle"
@@ -872,7 +872,7 @@
               ]
             },
             "secret-word": {
-              "description": "A word chosen at random and kept hidden, for players to guess",
+              "description": "Words chosen at random and kept hidden, for players to guess (one, or several to guess all at once)",
               "anyOf": [
                 {
                   "$ref": "#/definitions/components/table/secret-word"
@@ -883,7 +883,7 @@
               ]
             },
             "guess-grid": {
-              "description": "Rows to write guesses of the secret word in, one per guess, and a keyboard showing what's known about each letter",
+              "description": "Rows to write guesses of the secret word in, one per guess (a board of them per word, when there are several), and a keyboard showing what's known about each letter",
               "anyOf": [
                 {
                   "$ref": "#/definitions/components/table/guess-grid"
@@ -1266,7 +1266,7 @@
               ]
             },
             "solved": {
-              "description": "The game ends when the secret word is guessed, scoring a point for each row left, and one for the row it was guessed in",
+              "description": "The game ends when every secret word is guessed, scoring a point for each row left after each, and one for the row it was guessed in",
               "anyOf": [
                 {
                   "$ref": "#/definitions/components/end/solved"
@@ -1401,6 +1401,11 @@
     "notes": {
       "description": "Extra lines added to the derived instructions",
       "type": "string"
+    },
+    "daily": {
+      "description": "Whether the game has a daily puzzle, the same for everyone on a given day with the same settings",
+      "type": "boolean",
+      "default": false
     }
   },
   "definitions": {
@@ -1772,6 +1777,21 @@
                   "$ref": "#/definitions/optionRef"
                 }
               ]
+            },
+            "letters": {
+              "description": "Specific letters, one per cell row by row, instead of random tiles (scored as the tile set scores them)",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
             }
           },
           "additionalProperties": false
@@ -1818,7 +1838,7 @@
           "additionalProperties": false
         },
         "letter-puzzle": {
-          "description": "A set of distinct letters, one of them the center, chosen so that there are plenty of words to find",
+          "description": "A set of distinct letters, the first of them required in every word, chosen so that there are plenty of words to find",
           "type": "object",
           "properties": {
             "use": {
@@ -1843,6 +1863,21 @@
             "letters": {
               "description": "How many distinct letters",
               "default": 7,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "required": {
+              "description": "How many of the letters (the first ones) are required tiles, which every word must use",
+              "default": 1,
               "anyOf": [
                 {
                   "type": "number"
@@ -1886,7 +1921,7 @@
               ]
             },
             "given": {
-              "description": "Specific letters to use, center first, instead of a random puzzle",
+              "description": "Specific letters to use, required tiles first, instead of a random puzzle",
               "default": null,
               "anyOf": [
                 {
@@ -2018,12 +2053,27 @@
                   "$ref": "#/definitions/optionRef"
                 }
               ]
+            },
+            "grid": {
+              "description": "The whole grid, its letters row by row, instead of filling it in around the words; the words must each be in it once",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
             }
           },
           "additionalProperties": false
         },
         "secret-word": {
-          "description": "A word chosen at random and kept hidden, for players to guess",
+          "description": "Words chosen at random and kept hidden, for players to guess (one, or several to guess all at once)",
           "type": "object",
           "properties": {
             "use": {
@@ -2031,8 +2081,23 @@
               "const": "secret-word"
             },
             "length": {
-              "description": "How many letters it has",
+              "description": "How many letters each has",
               "default": 5,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
+            },
+            "count": {
+              "description": "How many words there are, each guessed on its own board",
+              "default": 1,
               "anyOf": [
                 {
                   "type": "number"
@@ -2059,12 +2124,30 @@
                   "$ref": "#/definitions/optionRef"
                 }
               ]
+            },
+            "answers": {
+              "description": "Specific words, instead of random ones (setting how many there are)",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
             }
           },
           "additionalProperties": false
         },
         "guess-grid": {
-          "description": "Rows to write guesses of the secret word in, one per guess, and a keyboard showing what's known about each letter",
+          "description": "Rows to write guesses of the secret word in, one per guess (a board of them per word, when there are several), and a keyboard showing what's known about each letter",
           "type": "object",
           "properties": {
             "use": {
@@ -2358,7 +2441,7 @@
           "additionalProperties": false
         },
         "guess": {
-          "description": "Type a guess of the secret word into the next row of the guess grid",
+          "description": "Type a guess of the secret word into the next row of the guess grid (on every board not yet solved)",
           "type": "object",
           "properties": {
             "use": {
@@ -2490,8 +2573,8 @@
               "const": "uses-letter"
             },
             "letter": {
-              "description": "The letter, or \"center\" for the puzzle's center letter",
-              "default": "center",
+              "description": "The letter, or \"required\" for the puzzle's required tiles",
+              "default": "required",
               "anyOf": [
                 {
                   "type": "string"
@@ -2682,12 +2765,30 @@
           "additionalProperties": false
         },
         "mark-letters": {
-          "description": "Mark each letter of a guess, and its key: right letter in the right place, in the secret word elsewhere, or not in it",
+          "description": "Mark each letter of a guess, and its key: right letter in the right place, in the secret word elsewhere, or not in it. With several words, each key is marked for each board. Or, with marks: counts, mark only how many letters are right, beside the row, and not which (keys are just marked used)",
           "type": "object",
           "properties": {
             "use": {
               "description": "The component, when it's under another name",
               "const": "mark-letters"
+            },
+            "marks": {
+              "description": "letters: mark each letter of a guess, and its key. counts: beside each guess, only as many marks as there are letters in the right place, and then letters in the word elsewhere, without saying which; keys are only marked as used",
+              "default": "letters",
+              "anyOf": [
+                {
+                  "enum": [
+                    "letters",
+                    "counts"
+                  ]
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/optionRef"
+                }
+              ]
             }
           },
           "additionalProperties": false
@@ -2866,11 +2967,11 @@
               ]
             },
             "keep-first": {
-              "description": "Leave the first tile where it is (e.g. a puzzle's center letter)",
-              "default": false,
+              "description": "How many tiles at the start to leave where they are (e.g. a puzzle's required tiles)",
+              "default": 0,
               "anyOf": [
                 {
-                  "type": "boolean"
+                  "type": "number"
                 },
                 {
                   "type": "null"
@@ -3220,7 +3321,7 @@
           "additionalProperties": false
         },
         "solved": {
-          "description": "The game ends when the secret word is guessed, scoring a point for each row left, and one for the row it was guessed in",
+          "description": "The game ends when every secret word is guessed, scoring a point for each row left after each, and one for the row it was guessed in",
           "type": "object",
           "properties": {
             "use": {

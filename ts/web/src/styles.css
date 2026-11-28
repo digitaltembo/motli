@@ -3,6 +3,7 @@
    properties; the themes here only add the finish: shapes, shadows and gradients */
 :root,
 :root[data-skin="minimal"] {
+  --icon-bg: #c9d7e0;
   --tile-bg: var(--tile);
   --pending-bg: var(--pending);
   --tile-shadow: 0 1px 0 var(--tile-edge), 0 2px 6px rgb(0 0 0 / 0.06);
@@ -14,6 +15,7 @@
 }
 
 :root[data-skin="midnight"] {
+  --icon-bg: #1b4c69;
   /* lit from above: every fill fades darker toward the bottom */
   --tile-bg: linear-gradient(
     160deg,
@@ -33,6 +35,7 @@
 }
 
 :root[data-skin="tabletop"] {
+  --icon-bg: #00121c;
   --tile-bg: var(--tile);
   --pending-bg: var(--pending);
   --tile-shadow: 0 2px 0 var(--tile-edge);
@@ -264,6 +267,9 @@ select {
 .log-error {
   color: var(--error);
 }
+.log-chat {
+  font-style: italic;
+}
 .choices {
   display: flex;
   flex-direction: column;
@@ -415,12 +421,20 @@ select {
   margin-bottom: 18px;
 }
 .game-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 8px 12px 8px 8px;
   cursor: pointer;
   font-family: var(--display);
   font-weight: 500;
+}
+.game-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
 }
 .game-choice input {
   position: absolute;
@@ -465,11 +479,104 @@ select {
 }
 .form-error {
   color: var(--error);
+  /* puzzles' problems, one per line */
+  white-space: pre-line;
 }
 .form-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+.form-actions .daily-button {
+  height: auto;
+  border-radius: 10px;
+  padding: 8px 14px;
+}
+.share-panel {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.share-panel label {
+  display: grid;
+  gap: 4px;
+}
+.share-panel textarea {
+  font: inherit;
+  font-family: var(--mono);
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+.share-row label {
+  display: inline-flex;
+  align-items: center;
+}
+.share-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.shared-online-panel {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.shared-online-panel h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.shared-online-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shared-online-panel .hint,
+.shared-online .hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.shared-item {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  display: grid;
+  gap: 8px;
+}
+.shared-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+}
+.shared-title {
+  overflow-wrap: anywhere;
+}
+.shared-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.shared-online {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.share-panel .hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.daily-tag {
+  font-size: 0.8em;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 8px;
+  white-space: nowrap;
 }
 
 /* ---------- the flat table ---------- */
@@ -488,6 +595,18 @@ select {
 .board {
   display: grid;
   gap: 2px;
+}
+/* marks beside a board's rows (wordguess counting right letters) */
+.board-wrap.with-marks {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+/* several boards side by side (wordguess with several words) */
+.boards {
+  display: grid;
+  gap: 22px;
+  justify-content: center;
 }
 .cell {
   width: var(--cell);
@@ -909,6 +1028,43 @@ details.ice input {
   grid-template-columns: 1fr auto;
   gap: 8px;
   align-items: start;
+}
+.code-box.short {
+  align-items: center;
+  margin-bottom: 12px;
+}
+input.code.lobby-code {
+  font-size: 32px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  padding: 10px;
+}
+/* big enough to scan from across a room, when the board's on a TV */
+.lobby-qr {
+  margin: 0 0 14px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.qr-code {
+  width: min(280px, 70vw, 45vh);
+  height: auto;
+  border-radius: 6px;
+  display: block;
+}
+.lobby-qr figcaption {
+  text-align: center;
+  line-height: 1.45;
+}
+.command-bar.watching .placeholder {
+  font-size: 1.05em;
+}
+.lobby details.by-hand {
+  margin-top: 12px;
+}
+.lobby details.by-hand summary {
+  cursor: pointer;
+  color: var(--muted);
 }
 .reply {
   display: grid;

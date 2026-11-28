@@ -10,8 +10,11 @@ export type PeerInfo = { id: number; name: string };
 
 /** Messages surfaces send to the relay */
 export type ClientMessage =
-  /** Asks to be seated in the game */
-  | { type: "join"; name: string }
+  /**
+   * Asks to be seated in the game, or with `watch`, to watch it without playing: a watcher
+   * (e.g. a shared screen showing the board) hears everything players do, but takes no seat
+   */
+  | { type: "join"; name: string; watch?: boolean }
   /** A line of input for the game, e.g. "cat 8h" or "/swap qz" */
   | { type: "submit"; input: string }
   /**
@@ -19,7 +22,9 @@ export type ClientMessage =
    * seed. `round` is the round being replayed (from `start`), so that several players asking
    * at once only restart it once
    */
-  | { type: "replay"; round: number };
+  | { type: "replay"; round: number }
+  /** A chat message for everyone, or just the player with id `to` */
+  | { type: "chat"; text: string; to?: number };
 
 /** Messages the relay sends to surfaces */
 export type ServerMessage =
@@ -46,6 +51,11 @@ export type ServerMessage =
   | { type: "play"; seq: number; player: number; input: string; at: number }
   /** A surface disconnected */
   | { type: "left"; id: number; name: string }
+  /**
+   * A chat message from the player with id `from`, sent to everyone, or (if `to` is set) to
+   * just that player, and echoed back to the sender
+   */
+  | { type: "chat"; from: number; text: string; to?: number }
   | { type: "error"; message: string };
 
 export type Message = ClientMessage | ServerMessage;
@@ -67,11 +77,25 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   }
   switch (raw.type) {
     case "join":
-      return isStr(raw.name) ? { type: "join", name: raw.name } : null;
+      return isStr(raw.name)
+        ? {
+            type: "join",
+            name: raw.name,
+            ...(raw.watch === true ? { watch: true } : {}),
+          }
+        : null;
     case "submit":
       return isStr(raw.input) ? { type: "submit", input: raw.input } : null;
     case "replay":
       return isInt(raw.round) ? { type: "replay", round: raw.round } : null;
+    case "chat":
+      return isStr(raw.text) && (raw.to == null || isInt(raw.to))
+        ? {
+            type: "chat",
+            text: raw.text,
+            ...(isInt(raw.to) ? { to: raw.to } : {}),
+          }
+        : null;
   }
   return null;
 }
@@ -117,6 +141,17 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
     case "left":
       return isInt(raw.id) && isStr(raw.name)
         ? { type: "left", id: raw.id, name: raw.name }
+        : null;
+    case "chat":
+      return isInt(raw.from) &&
+        isStr(raw.text) &&
+        (raw.to == null || isInt(raw.to))
+        ? {
+            type: "chat",
+            from: raw.from,
+            text: raw.text,
+            ...(isInt(raw.to) ? { to: raw.to } : {}),
+          }
         : null;
     case "error":
       return isStr(raw.message)

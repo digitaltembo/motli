@@ -5,6 +5,7 @@ import {
   bag,
   dictionary,
   invalidKeys,
+  labelKeys,
   play,
   setHand,
   tileSet,
@@ -162,12 +163,12 @@ suite("computer wordsnake", () => {
 });
 
 suite("computer MixWords", () => {
-  test("finds the words using the center letter, longest first", (t: TestContext) => {
+  test("finds the words using the required letter, longest first", (t: TestContext) => {
     const dict = dictionary("that", "paint", "pant", "hint", "nigh", "ping");
     const s = mixWords(dict, { letters: "tpaighn", minAnswers: 1 });
     const { inputs } = playOut(s);
     t.assert.strictEqual(inputs[0], "paint");
-    // "nigh" and "ping" don't have the center t
+    // "nigh" and "ping" don't have the required t
     t.assert.deepStrictEqual([...inputs].sort(), [
       "hint",
       "paint",
@@ -194,6 +195,52 @@ suite("computer wordguess", () => {
       t.assert.ok(state.over);
       t.assert.strictEqual(inputs[inputs.length - 1], answer);
       t.assert.ok(inputs.length <= 4, inputs.join(", "));
+    }
+  });
+
+  test("works out the word from counts of right letters alone", (t: TestContext) => {
+    const dict = dictionary(
+      "crane",
+      "slate",
+      "plane",
+      "plate",
+      "spate",
+      "stale",
+      "least",
+      "steal",
+    );
+    for (const answer of ["slate", "steal", "plane"]) {
+      const { state, inputs } = playOut(
+        wordGuess(dict, { answer, marks: "counts" }),
+      );
+      t.assert.deepStrictEqual(labelKeys(state.messages), [
+        "message.wordGuessWon",
+      ]);
+      t.assert.strictEqual(inputs[inputs.length - 1], answer);
+    }
+  });
+
+  test("guesses every word on several boards", (t: TestContext) => {
+    const dict = dictionary(
+      "crane",
+      "slate",
+      "plane",
+      "plate",
+      "spate",
+      "stale",
+      "least",
+      "steal",
+    );
+    const answer = ["steal", "plane", "crane", "least"];
+    const { state, inputs } = playOut(
+      wordGuess(dict, { answer, maxGuesses: 9 }),
+    );
+    t.assert.ok(state.over);
+    t.assert.deepStrictEqual(labelKeys(state.messages), [
+      "message.wordGuessWon",
+    ]);
+    for (const word of answer) {
+      t.assert.ok(inputs.includes(word), inputs.join(", "));
     }
   });
 });

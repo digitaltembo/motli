@@ -1,14 +1,19 @@
 import { parseArgs } from "./parseArgs";
 import { repl } from "./repl";
 import { netRepl } from "./netRepl";
-import { gameStarter, listGames } from "./games";
+import { gameStarter, listGames, shareToFile } from "./games";
 import { loadDictionaryFromFile, loadTilesFromFile } from "./loader";
-import { startNetSession, waitForPlayers } from "./net";
+import { playsOnline, startNetSession, waitForPlayers } from "./net";
 
 async function main() {
   const args = await parseArgs();
   if (args.list) {
     console.log(listGames());
+    return;
+  }
+
+  if (args.share != null) {
+    console.log(await shareToFile({ ...args, share: args.share }));
     return;
   }
 
@@ -20,7 +25,7 @@ async function main() {
     });
     return;
   }
-  if (args.host != null || args.join != null || args.computers > 0) {
+  if (playsOnline(args)) {
     netRepl(await waitForPlayers(await startNetSession(args), args));
     return;
   }

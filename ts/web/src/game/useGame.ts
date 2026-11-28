@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ChatEvent,
   handledEvent,
   Label,
   NetSession,
+  parseChat,
   parseInput,
   PlayEvent,
   Repl,
@@ -51,7 +53,7 @@ function selectionLine(s: State, selection: TileRef[]): TileRef[] {
 
 export type LogEntry = {
   id: number;
-  kind: "input" | "message" | "error";
+  kind: "input" | "message" | "error" | "chat";
   text: string;
 };
 
@@ -91,6 +93,11 @@ export type Game = {
   waitingFor?: string;
   /** Whether the game is played online, with each player at their own screen */
   online: boolean;
+  /**
+   * Whether this screen only shows the board, while every player plays from their own: it
+   * shows only what's public, and takes no input (bar Play again, once it's over)
+   */
+  watching: boolean;
   /** Seconds left, in timed games */
   timeLeft?: number;
   /** The latest scoring play, for a points popup */
@@ -208,6 +215,7 @@ export function useGame(
   }, [initial, session, setSegments, setState]);
 
   const mode = modeOf(state);
+  const watching = session?.watching ?? false;
   const viewer = session
     ? session.me
     : state.players
@@ -344,8 +352,10 @@ export function useGame(
       repl.handleInput(line);
       const s = current();
       if (session && s === before) {
-        // sent, unless it wasn't a game command (e.g. /help)
-        return handledEvent(before, parseInput(line)[0]);
+        // sent, unless it wasn't a game command (e.g. /help) or was a chat message
+        return (
+          parseChat(line) == null && handledEvent(before, parseInput(line)[0])
+        );
       }
       return show(s, before, before.turn, line, count);
     },
@@ -400,7 +410,22 @@ export function useGame(
       sync();
     };
     const onClosed = () => error(t("invalid.disconnected"));
+    const onChat = ({ from, text, to, mine }: ChatEvent) => {
+      addLog({
+        kind: "chat",
+        text:
+          to == null
+            ? say("log.chat", { name: from, text })
+            : mine
+              ? say("log.chatTo", { name: to, text })
+              : say("log.chatFrom", { name: from, text }),
+      });
+      if (!mine) {
+        sound.play("pick");
+      }
+    };
     const stop = [
+      session.addTypedListener("chat", onChat),
       session.addTypedListener("play", onPlay),
       session.addTypedListener("left", onLeft),
       session.addTypedListener("error", error),
@@ -750,10 +775,11 @@ export function useGame(
     showHelp,
     handOver,
     waitingFor:
-      session && !session.isMyTurn && !state.over
+      session && !session.isMyTurn && !state.over && !state.simultaneous
         ? session.currentName
         : undefined,
     online: session != null,
+    watching,
     timeLeft,
     lastScore,
     type,
@@ -776,14 +802,15 @@ export function useGame(
     submit,
     choose: (index) => run(`${index + 1}`),
     command,
-    drop,
-    tap,
-    swipe,
+    // a screen only showing the board can't move anything
+    drop: watching ? () => false : drop,
+    tap: watching ? () => {} : tap,
+    swipe: watching ? () => {} : swipe,
     removeSegment: (at) => {
       setSegments(removeSegment(segmentsRef.current, at));
       sound.play("unkey");
     },
-    select,
+    select: watching ? () => {} : select,
     recall,
     reveal: () => setHandOver(undefined),
     toggleHelp: () => setShowHelp((v) => !v),

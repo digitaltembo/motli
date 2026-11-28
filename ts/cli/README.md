@@ -41,5 +41,12 @@ Once a game is over, `/replay` plays it again with the same settings and players
     `--stun none` on one network). Some networks block direct connections: then one side needs
     a TURN server to relay through (`--turn turn:host:3478 --turn-username u --turn-credential p`).
   - Codes contain your network addresses, so only send them to the people you're playing with.
+- **Different computers, with a motli server** ([go/server](../../go/server), e.g. at
+  motli.example): `--new-lobby motli.example` opens a lobby and prints its address, e.g.
+  `motli.example/K7QXM`. Players join with `--join motli.example/K7QXM`, from a terminal, or open
+  the same address in a browser. The server passes the invite and reply codes along, so nobody
+  pastes anything; the game is still played peer to peer, and the server offers its own STUN and
+  TURN servers. `--lobby-password <pw>` sets a password when hosting, or gives it when joining (it's
+  asked for otherwise). Browsers hosting a lobby show the address to join with from a terminal.
 
 The tui takes the same options, and the two can be mixed in one game.

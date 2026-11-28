@@ -8,7 +8,10 @@ import {
   GameDefinition,
   gameMaker,
   isNetworkGame,
+  makeDaily,
+  makeShared,
   parseGameConfig,
+  SharedGame,
   State,
   TileSet,
   optionValues,
@@ -65,6 +68,10 @@ export type GameOptions = {
   players: string[];
   /** The settings chosen for each game, by game id, remembered between games */
   settings: Record<string, Settings>;
+  /** Set to play the day's puzzle (YYYY-MM-DD), for games that have one; not remembered */
+  daily?: string;
+  /** Set to play a game another player shared, instead of the one chosen; not remembered */
+  shared?: SharedGame;
 };
 
 export const DEFAULT_OPTIONS: GameOptions = {
@@ -142,12 +149,25 @@ export function gameConfig(corpus: Corpus, opts: GameOptions): GameConfig {
 
 /** Creates a new game; every game gets its own copy of the tiles */
 export function createGame(corpus: Corpus, opts: GameOptions): State {
+  if (opts.shared) {
+    const shared = opts.shared;
+    const make = gameMaker(shared, corpus);
+    return makeShared(shared, (overrides) => make(undefined, overrides));
+  }
   const config = gameConfig(corpus, opts);
   const players =
     config.definition.turns.order === "rotate" && opts.players.length > 1
       ? opts.players
       : undefined;
-  return gameMaker(config, corpus)(players);
+  const make = gameMaker(config, corpus);
+  return opts.daily && config.definition.daily
+    ? makeDaily(
+        config.definition,
+        config.options,
+        () => make(players),
+        opts.daily,
+      )
+    : make(players);
 }
 
 /**

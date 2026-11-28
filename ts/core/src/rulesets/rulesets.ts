@@ -8,7 +8,12 @@ import { builtinGames, makeGame, MakeGameOpts } from "../games";
 
 export { ndBoard, ndNotation, ND_AXES } from "../games/components/boards";
 export { spellFrom } from "../games/components/anagrams";
-export { evaluateGuess, pickAnswer } from "../games/components/guess";
+export {
+  evaluateGuess,
+  markCounts,
+  pickAnswer,
+  pickAnswers,
+} from "../games/components/guess";
 export { hideWords } from "../games/components/search";
 export {
   mixWordsRank,
@@ -107,10 +112,14 @@ export function wordSnake(
 export type WordGuessOpts = {
   length: number;
   maxGuesses: number;
+  /** How many secret words are guessed at once, each on its own board */
+  words: number;
+  /** Mark each letter of a guess, or only how many are right (beside the guess) */
+  marks: "letters" | "counts";
   /** Dictionary from which to pick the answer (must also be in the main dictionary) */
   answers?: Dictionary;
-  /** Use a specific answer instead of a random one */
-  answer?: string;
+  /** Use a specific answer instead of a random one (or several, one per board) */
+  answer?: string | string[];
 };
 
 /** WordGuess (games/wordguess.yaml) */
@@ -120,17 +129,30 @@ export function wordGuess(
 ): State {
   return make("wordguess", dictionary, undefined, {
     answers: opts.answers,
-    options: given({ length: opts.length, guesses: opts.maxGuesses }),
-    overrides: { "secret-word": given({ answer: opts.answer }) },
+    options: given({
+      length: opts.length,
+      guesses: opts.maxGuesses,
+      words: opts.words,
+      marks: opts.marks,
+    }),
+    overrides: {
+      "secret-word": given(
+        Array.isArray(opts.answer)
+          ? { answers: opts.answer }
+          : { answer: opts.answer },
+      ),
+    },
   });
 }
 
 export type MixWordsOpts = {
   minLength: number;
   letterCount: number;
+  /** How many of the letters (the first ones) every word must use */
+  required: number;
   /** Common words to make the puzzle from (any word in the main dictionary is accepted) */
   answers: Dictionary;
-  /** Specific letters instead of a generated puzzle; the first is the center */
+  /** Specific letters instead of a generated puzzle; the required ones first */
   letters: string;
   minAnswers: number;
   excludeS: boolean;
@@ -143,9 +165,12 @@ export function mixWords(
 ): State {
   return make("mixwords", dictionary, undefined, {
     answers: opts.answers,
+    options: given({
+      tiles: opts.letterCount ?? opts.letters?.length,
+      required: opts.required,
+    }),
     overrides: {
       "letter-puzzle": given({
-        letters: opts.letterCount,
         "min-answers": opts.minAnswers,
         "exclude-s": opts.excludeS,
         given: opts.letters,

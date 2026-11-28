@@ -16,7 +16,7 @@ Takes the same options as the [cli](../cli) (`--help` lists them). Keys:
 - Ctrl-C or /exit: quit
 - /replay: once the game is over, play it again with the same settings and players (and new tiles)
 
-Networked games work the same as in the cli (`--host`, `--join`, `--name`, `--webrtc`), and the two
+Networked games work the same as in the cli (`--host`, `--join`, `--name`, `--webrtc`, and `--new-lobby` on a motli server), and the two
 surfaces can be mixed: each player sees only their own rack, and waits for their turn.
 
 In hot-seat multiplayer games with private racks, the screen hides the racks between turns until the

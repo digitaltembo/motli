@@ -238,6 +238,12 @@ export function gameSchema(): Schema {
         description: "Extra lines added to the derived instructions",
         type: "string",
       },
+      daily: {
+        description:
+          "Whether the game has a daily puzzle, the same for everyone on a given day with the same settings",
+        type: "boolean",
+        default: false,
+      },
     },
     definitions: {
       components: Object.fromEntries(

@@ -1,5 +1,6 @@
 import { random } from "../../random";
 import { State } from "../../types";
+import { lettersIn, wordsIn } from "../types";
 import { Tile, TILE_COLOR, TileSet } from "../../TileSet";
 import { enterRule, submissionRule, validationRule } from "../../rules/events";
 import { addScore } from "../../rules/turns";
@@ -71,6 +72,50 @@ export function hideWords(
   return { grid, hidden };
 }
 
+/** Every place a word reads in a grid of letters, in any of the directions */
+export function findWord(
+  grid: string[],
+  size: number,
+  word: string,
+  directions: readonly (readonly [number, number])[],
+): number[][] {
+  const found: number[][] = [];
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      for (const [dRow, dCol] of directions) {
+        const cells: number[] = [];
+        for (let i = 0; i < word.length; i++) {
+          const r = row + dRow * i;
+          const c = col + dCol * i;
+          if (r < 0 || c < 0 || r >= size || c >= size) break;
+          if (grid[r * size + c] !== word[i]) break;
+          cells.push(r * size + c);
+        }
+        if (cells.length === word.length) {
+          found.push(cells);
+        }
+      }
+    }
+  }
+  // a word that reads the same backwards is found twice in the same cells
+  const seen = new Set<string>();
+  return found.filter((cells) => {
+    const key = [...cells].sort((a, b) => a - b).join(",");
+    return !seen.has(key) && !!seen.add(key);
+  });
+}
+
+/** The directions words run in, by the game's parameters */
+function directionsFor(p: { diagonals: boolean; backwards: boolean }) {
+  const forwards = FORWARDS.filter(
+    ([r, c]) => p.diagonals || r === 0 || c === 0,
+  );
+  return [
+    ...forwards,
+    ...(p.backwards ? forwards.map(([r, c]) => [-r, -c] as const) : []),
+  ];
+}
+
 function pickWords(
   g: GameBuilder,
   count: number,
@@ -113,9 +158,42 @@ export const hiddenWords = component<{
   diagonals: boolean;
   backwards: boolean;
   words: string[] | null;
+  grid: string | null;
 }>({
   name: "hidden-words",
   section: "table",
+  setBy: {
+    kind: "words and grid",
+    read: (text) => {
+      const [first = "", ...rows] = text.split(/\r?\n/);
+      return { words: wordsIn(first), grid: lettersIn(rows.join("")) };
+    },
+    words: (set) => set.words ?? [],
+    check: ({ words = [], grid = "" }, p) => {
+      const size = Math.min(p.size, 26);
+      if (words.length === 0) {
+        return "should start with a line of the words to find";
+      }
+      if (grid.length !== size * size) {
+        return `the grid should be ${size} rows of ${size} letters (${size * size} in all), not ${grid.length} letters`;
+      }
+      if (!/^[a-z]+$/.test(grid)) {
+        return "the grid should be only letters";
+      }
+      const directions = directionsFor(p);
+      const where = (w: string) =>
+        findWord([...grid], size, w, directions).length;
+      const missing = words.filter((w) => where(w) === 0);
+      if (missing.length) {
+        return `${missing.join(", ")} ${missing.length === 1 ? "isn't" : "aren't"} in the grid (across, down${p.diagonals ? ", diagonally" : ""}${p.backwards ? " or backwards" : ""})`;
+      }
+      const twice = words.filter((w) => where(w) > 1);
+      return twice.length
+        ? `${twice.join(", ")} ${twice.length === 1 ? "is" : "are"} in the grid more than once`
+        : undefined;
+    },
+  },
+
   doc: "A grid of letters with words hidden in it, and the list of words to find",
   params: {
     size: {
@@ -141,20 +219,22 @@ export const hiddenWords = component<{
       default: null,
       doc: "Specific words to hide, instead of random ones",
     },
+    grid: {
+      type: "string",
+      default: null,
+      doc: "The whole grid, its letters row by row, instead of filling it in around the words; the words must each be in it once",
+    },
   },
   build: (p, g) => {
     const size = Math.min(p.size, 26);
     const words =
       p.words?.map((w) => w.toLowerCase()) ??
       pickWords(g, p.count, p.minLength, Math.min(p.maxLength, size));
-    const forwards = FORWARDS.filter(
-      ([r, c]) => p.diagonals || r === 0 || c === 0,
-    );
-    const directions = [
-      ...forwards,
-      ...(p.backwards ? forwards.map(([r, c]) => [-r, -c] as const) : []),
-    ];
-    const placed = hideWords(words, size, 500, directions);
+    const directions = directionsFor(p);
+    const placed =
+      p.grid != null
+        ? foundWords(p.grid, size, words, directions)
+        : hideWords(words, size, 500, directions);
     const filler = g.tiles().tiles.filter((t) => !t.empty && t.values[0]);
     const grid = new TileSet(
       "grid",
@@ -195,6 +275,29 @@ export const hiddenWords = component<{
     );
   },
 });
+
+/** Where words are in a grid given whole, which they must each be in */
+function foundWords(
+  letters: string,
+  size: number,
+  words: string[],
+  directions: readonly (readonly [number, number])[],
+): { grid: string[]; hidden: Hidden[] } {
+  const grid = [...letters.toLowerCase().replace(/\s/g, "")];
+  if (grid.length !== size * size) {
+    throw new Error(
+      `hidden-words grid should be ${size * size} letters, not ${grid.length}`,
+    );
+  }
+  const hidden = words.map((word) => {
+    const [cells] = findWord(grid, size, word, directions);
+    if (cells == null) {
+      throw new Error(`hidden-words: ${word} isn't in the grid`);
+    }
+    return { word, cells };
+  });
+  return { grid, hidden };
+}
 
 /** Colors a hidden word's cells, and its entry in the list */
 function mark(s: State, h: Hidden, color: number) {

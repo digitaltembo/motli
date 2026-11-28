@@ -4,6 +4,7 @@ schema: 1
 id: wordsnake
 name: WordSnake
 description: Find as many words as you can in a grid of letters before time runs out. Optionally, a word can use the same tile more than once (just not twice in a row), so longer words are within reach.
+daily: true
 
 players:
   min: 1

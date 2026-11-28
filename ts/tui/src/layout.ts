@@ -47,7 +47,17 @@ function titleBar(s: State, ui: UiState, width: number) {
         clock: t({ key: "message.timeLeft", opts: { time: ui.clock } }),
       })
     : "";
-  const title = tuiSay("title", { game: s.game ?? tuiSay("untitled") }) + clock;
+  const daily = s.daily
+    ? tuiSay("titleDaily", { day: s.daily })
+    : s.shared
+      ? tuiSay("titleShared", {
+          number: s.shared.number,
+          of: s.shared.of,
+          until: new Date(s.shared.until).toLocaleString(),
+        })
+      : "";
+  const title =
+    tuiSay("title", { game: s.game ?? tuiSay("untitled") }) + daily + clock;
   const scores = `${renderScores(s)} `;
   const space = Math.max(1, width - visibleWidth(title) - visibleWidth(scores));
   return styleText("inverse", fit(title + " ".repeat(space) + scores, width));
@@ -111,7 +121,7 @@ export function composeFrame(
   const height = Math.max(1, rows - 3);
   let board: string[];
   if (ui.showHelp) {
-    board = wrap(help(s), Math.min(cols, HELP_WIDTH));
+    board = wrap(help(s, ui.viewer != null), Math.min(cols, HELP_WIDTH));
   } else {
     board = renderTiles(s, {
       revealPrivate: !ui.handOver,

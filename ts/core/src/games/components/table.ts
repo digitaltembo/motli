@@ -4,7 +4,7 @@ import { refillHand } from "../../rules/grid/handRules";
 import { getTileSet } from "../../rules/utils";
 import { addScore, currentPlayers, perPlayerName } from "../../rules/turns";
 import { Bonus } from "../../rules/grid/scoreStaged";
-import { Component } from "../types";
+import { Component, lettersIn } from "../types";
 import { GameBuilder } from "../builder";
 import { TileSetIdentifier } from "../../rules/utils";
 import { indexAt, shape } from "../../rules/grid/coords";
@@ -418,9 +418,21 @@ export const dealtGrid = component<{
   size: number;
   dimensions: number;
   qu: boolean;
+  letters: string | null;
 }>({
   name: "dealt-grid",
   section: "table",
+  setBy: {
+    kind: "letters",
+    read: (text) => ({ letters: lettersIn(text) }),
+    check: ({ letters = "" }, p) => {
+      const cells = p.size ** p.dimensions;
+      return letters.length === cells
+        ? undefined
+        : `should be ${cells} letters, one per tile, not ${letters.length}`;
+    },
+  },
+
   doc: "A square grid (or cube, or more dimensions) of tiles drawn at random from the tile set, face up. A grid with more cells than the tile set has tiles reuses them, as dice would",
   params: {
     name: { type: "string", default: "board", doc: "Name of the tile set" },
@@ -435,6 +447,11 @@ export const dealtGrid = component<{
       default: true,
       doc: 'Turn "q" tiles into "qu", since a lone q is nearly unplayable',
     },
+    letters: {
+      type: "string",
+      default: null,
+      doc: "Specific letters, one per cell row by row, instead of random tiles (scored as the tile set scores them)",
+    },
   },
   build: (p, g) => {
     const { size, dimensions } = p;
@@ -447,13 +464,29 @@ export const dealtGrid = component<{
     if (cells > 4096) {
       throw new Error(`A ${size}^${dimensions} grid is too big`);
     }
-    // tiles are reused once they run out, as dice would be
     const tiles = g.tiles();
-    const all = tiles.clone();
-    while (all.tiles.length < cells && tiles.tiles.length > 0) {
-      all.tiles.push(...tiles.tiles.map((t) => t.clone()));
+    let grid: TileSet;
+    if (p.letters != null) {
+      const letters = [...p.letters.toLowerCase().replace(/\s/g, "")];
+      if (letters.length !== cells) {
+        throw new Error(
+          `dealt-grid letters should fill all ${cells} cells, not ${letters.length}`,
+        );
+      }
+      const score = (l: string) =>
+        tiles.tiles.find((t) => t.values[0] === l)?.score ?? 0;
+      grid = new TileSet(
+        p.name,
+        letters.map((l) => new Tile([l], { score: score(l) })),
+      );
+    } else {
+      // tiles are reused once they run out, as dice would be
+      const all = tiles.clone();
+      while (all.tiles.length < cells && tiles.tiles.length > 0) {
+        all.tiles.push(...tiles.tiles.map((t) => t.clone()));
+      }
+      grid = all.selectRandom(p.name, cells);
     }
-    const grid = all.selectRandom(p.name, cells);
     if (p.qu) {
       grid.tiles = grid.tiles.map((t) =>
         t.values.length === 1 && t.values[0] === "q"

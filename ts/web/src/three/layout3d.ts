@@ -88,18 +88,85 @@ export function layoutScene(
   let z = 0;
   const pendingAt = new Map(pending.map((p) => [`${p.board}:${p.cell}`, p]));
 
-  for (const board of table.boards) {
+  const layoutOf = (board: TileSet) =>
+    gridLayout(
+      board,
+      pending.filter((p) => p.board === board.name).map((p) => p.cell),
+    );
+  // several flat boards (wordguess with several words) sit in rows, side by side, about
+  // as much wider than deep as the view
+  const BOARD_GAP = 1.4;
+  // marks beside a board's rows (wordguess counting right letters), as more cells on it
+  const MARKS_GAP = 0.4;
+  const marksCols = (board: TileSet) => {
+    const marks = table.beside.get(board.name);
+    return marks ? gridLayout(marks).cols + MARKS_GAP : 0;
+  };
+  const flat = table.boards.some(asVolume)
+    ? []
+    : table.boards.map((b) => {
+        const l = layoutOf(b);
+        return { ...l, cols: l.cols + marksCols(b) };
+      });
+  const perRow =
+    flat.length < 2
+      ? 1
+      : (() => {
+          const w = Math.max(...flat.map((l) => l.cols)) * U + BOARD_GAP;
+          const d = Math.max(...flat.map((l) => l.rows)) * U + BOARD_GAP;
+          const misfit = (c: number) =>
+            Math.abs(
+              Math.log((c * w) / (Math.ceil(flat.length / c) * d) / 1.6),
+            );
+          return Array.from({ length: flat.length }, (_, i) => i + 1).reduce(
+            (best, c) => (misfit(c) < misfit(best) ? c : best),
+          );
+        })();
+  const slotWidth =
+    perRow > 1 ? Math.max(...flat.map((l) => l.cols)) * U + BOARD_GAP : 0;
+
+  for (const [n, board] of table.boards.entries()) {
     if (asVolume(board)) {
       const radius = volumeRadius(board);
       scene.volumes.push({ board, z: z + radius, radius });
       z += radius * 2 + 0.6;
       continue;
     }
-    const layout = gridLayout(
-      board,
-      pending.filter((p) => p.board === board.name).map((p) => p.cell),
-    );
-    const x0 = (-layout.cols * U) / 2 + U / 2;
+    const layout = layoutOf(board);
+    // where it goes in its row of boards
+    const inRow = Math.min(perRow, table.boards.length - n + (n % perRow));
+    const cx0 = ((n % perRow) - (inRow - 1) / 2) * slotWidth;
+    const marks = table.beside.get(board.name);
+    const cols = layout.cols + marksCols(board);
+    const x0 = cx0 + (-cols * U) / 2 + U / 2;
+    if (marks) {
+      for (const { index, x, y } of gridLayout(marks).cells) {
+        const mark = marks.tiles[index];
+        const [mx, mz] = [x0 + (layout.cols + MARKS_GAP + x) * U, z + y * U];
+        scene.cells.push({
+          key: `${marks.name}:${index}`,
+          board: marks.name,
+          index,
+          x: mx,
+          z: mz,
+          traced: false,
+        });
+        // a blank tile in the mark's color
+        if (toneOf(mark.colors)) {
+          scene.tiles.push({
+            id: mark.id,
+            tile: mark,
+            x: mx,
+            z: mz,
+            scale: 1,
+            role: "none",
+            set: marks.name,
+            index,
+            showScore: false,
+          });
+        }
+      }
+    }
     const traced = {
       has: (index: number) => highlight.has(`${board.name}:${index}`),
     };
@@ -136,9 +203,9 @@ export function layoutScene(
       }
     }
     scene.slabs.push({
-      x: 0,
+      x: cx0,
       z: z + ((layout.rows - 1) * U) / 2,
-      w: layout.cols * U + 0.5,
+      w: cols * U + 0.5,
       d: layout.rows * U + 0.5,
       kind: "board",
     });
@@ -193,7 +260,10 @@ export function layoutScene(
         });
       }
     }
-    z += layout.rows * U + 1.4;
+    if (n % perRow === perRow - 1 || n === table.boards.length - 1) {
+      const row = flat.slice(n - (n % perRow), n + 1);
+      z += Math.max(layout.rows, ...row.map((l) => l.rows)) * U + 1.4;
+    }
   }
 
   // words made by players (anagrams), a row per player

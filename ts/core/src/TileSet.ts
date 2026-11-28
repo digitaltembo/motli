@@ -63,6 +63,8 @@ export const TILE_COLOR = {
   present: 6,
   /** Letter not in the answer */
   absent: 7,
+  /** Used already, whatever came of it (shown like absent: done with) */
+  used: 7,
 } as const;
 export type TileSetDisplay = {
   style?: SetStyle;
@@ -88,6 +90,11 @@ export type TileSetDisplay = {
   private?: boolean;
   /** Render without surrounding blank lines */
   compact?: boolean;
+  /**
+   * Name of another tile set to show this one beside (to its right), row for row, like
+   * the marks of how many letters of each wordguess guess are right
+   */
+  beside?: string;
 };
 
 /** Collection of tiles */

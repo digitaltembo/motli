@@ -153,6 +153,13 @@ export type State = {
   game?: string;
   /** What the game is and how it's played and shown, from its definition */
   info?: GameInfo;
+  /** The day (YYYY-MM-DD) whose daily puzzle this is, if it's one */
+  daily?: string;
+  /**
+   * For a puzzle from a set another player shared: which it is (from 1), of how many, and
+   * when it's played (ISO times), before the next
+   */
+  shared?: { number: number; of: number; from: string; until: string };
   /** Informational messages produced by the last command (cleared before each command) */
   messages?: Label[];
   /**

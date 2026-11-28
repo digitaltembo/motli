@@ -1,4 +1,4 @@
-import { BONUS_LABEL, toneClass, toneOf } from "../ui/palette";
+import { BONUS_LABEL, splitTone, toneClass, toneOf } from "../ui/palette";
 import { Skin } from "../ui/skins";
 import {
   CSSProperties,
@@ -219,7 +219,17 @@ export function FlatTable({
     ),
   );
   const flatLayouts = boardLayouts.filter((_, i) => !asVolume(table.boards[i]));
-  const maxCols = Math.max(1, ...flatLayouts.map((l) => l.cols));
+  // marks beside a board (wordguess's counts of right letters), a little apart from it
+  const besideCols = (b: TileSet) => {
+    const marks = table.beside.get(b.name);
+    return marks ? gridLayout(marks).cols + 0.25 : 0;
+  };
+  const maxCols = Math.max(
+    1,
+    ...boardLayouts.flatMap((l, i) =>
+      asVolume(table.boards[i]) ? [] : [l.cols + besideCols(table.boards[i])],
+    ),
+  );
   const totalRows = flatLayouts.reduce((n, l) => n + l.rows, 0);
   // grid racks (wordsnake's tray) are laid out like boards, a cube as slices side by side
   const rackLayout = (r: TileSet) =>
@@ -228,16 +238,24 @@ export function FlatTable({
     (n, r) => n + (rackLayout(r)?.rows ?? 1),
     0,
   );
-  const boardCell = Math.floor(
-    Math.max(
-      16,
-      Math.min(
-        56,
-        (size.w - 56) / maxCols,
-        (size.h - 40 - rackRows * 64) / Math.max(1, totalRows),
-      ),
-    ),
-  );
+  // several boards (wordguess with several words) can sit side by side, in as many
+  // columns as gives the biggest cells; one column stacks them, as for a single board
+  const BOARD_GAP = 22;
+  const maxRows = Math.max(1, ...flatLayouts.map((l) => l.rows));
+  const fit = (columns: number) => {
+    const stacked = Math.ceil(flatLayouts.length / columns);
+    return Math.min(
+      56,
+      (size.w - 56 - (columns - 1) * BOARD_GAP) / (columns * maxCols),
+      (size.h - 40 - rackRows * 64 - (stacked - 1) * BOARD_GAP) /
+        (columns === 1 ? Math.max(1, totalRows) : stacked * maxRows),
+    );
+  };
+  const boardColumns = Array.from(
+    { length: Math.max(1, flatLayouts.length) },
+    (_, i) => i + 1,
+  ).reduce((best, c) => (fit(c) > fit(best) ? c : best), 1);
+  const boardCell = Math.floor(Math.max(16, fit(boardColumns)));
   const maxRackCols = Math.max(
     1,
     ...table.racks.map((r) => rackLayout(r)?.cols ?? 1),
@@ -260,6 +278,37 @@ export function FlatTable({
       )}
     </>
   );
+
+  /** Marks beside a board's rows: blank tiles, as many as a guess's letters are right */
+  const marksBeside = (marks: TileSet) => {
+    const layout = gridLayout(marks);
+    return (
+      <div
+        className="board"
+        aria-label={marks.name}
+        style={
+          {
+            "--cell": `${boardCell}px`,
+            gridTemplateColumns: `repeat(${layout.cols}, var(--cell))`,
+            gridTemplateRows: `repeat(${layout.rows}, var(--cell))`,
+          } as CSSProperties
+        }
+      >
+        {layout.cells.map(({ index, x, y }) => {
+          const tone = toneClass(marks.tiles[index].colors);
+          return (
+            <div
+              key={index}
+              className="cell"
+              style={{ gridColumn: x + 1, gridRow: y + 1 }}
+            >
+              {tone && <div className={`tile ${tone}`} />}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   const board = (set: TileSet, i: number) => {
     if (asVolume(set)) {
@@ -287,6 +336,7 @@ export function FlatTable({
       );
     }
     const layout = boardLayouts[i];
+    const marks = table.beside.get(set.name);
     const traced = {
       has: (index: number) => highlight.has(`${set.name}:${index}`),
     };
@@ -302,7 +352,10 @@ export function FlatTable({
       ).entries(),
     ];
     return (
-      <section key={set.name} className="board-wrap">
+      <section
+        key={set.name}
+        className={`board-wrap ${marks ? "with-marks" : ""}`}
+      >
         <div
           className={`board ${set.display?.boxed ? "boxed" : ""}`}
           style={
@@ -412,6 +465,7 @@ export function FlatTable({
             );
           })}
         </div>
+        {marks && marksBeside(marks)}
       </section>
     );
   };
@@ -445,7 +499,7 @@ export function FlatTable({
           key={tile.id}
           type="button"
           className={`tile ${toneClass(tile.colors)} ${isSelected ? "selected" : ""} ${traced?.has(index) ? "traced" : ""} ${dragged ? "dragging" : ""}`}
-          style={style}
+          style={{ ...style, ...splitTone(tile.colors) }}
           data-swipe={swiping ? "" : undefined}
           data-set={set.name}
           data-index={index}
@@ -513,7 +567,16 @@ export function FlatTable({
 
   return (
     <div className={`flat-table mode-${mode}`} ref={ref}>
-      {table.boards.map(board)}
+      {boardColumns > 1 ? (
+        <div
+          className="boards"
+          style={{ gridTemplateColumns: `repeat(${boardColumns}, auto)` }}
+        >
+          {table.boards.map(board)}
+        </div>
+      ) : (
+        table.boards.map(board)
+      )}
       {table.words.length > 0 && (
         <section className="words">
           {table.words.map(({ owner, sets }) => (

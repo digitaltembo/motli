@@ -37,6 +37,11 @@ export type GameDefinition = {
   instructions?: string;
   /** Extra lines added to the derived instructions */
   notes?: string;
+  /**
+   * Whether the game has a daily puzzle: the same for everyone on a given day and settings,
+   * because its randomness is seeded by the date and the settings chosen
+   */
+  daily?: boolean;
 };
 
 export type PlayerSpec = {
@@ -156,7 +161,38 @@ export type Component<P = Record<string, unknown>> = {
   params: Record<keyof P & string, ParamSpec>;
   /** Adds the component to the game being built */
   build: (params: P, game: GameBuilder) => void;
+  /**
+   * For components that pick what's otherwise random (e.g. the secret word): the parameter
+   * players can set it with instead, when they write puzzles for others to play
+   */
+  setBy?: SetBy<P>;
 };
+
+/** How a puzzle written by a player sets a component (see Component.setBy) */
+export type SetBy<P = Record<string, unknown>> = {
+  /**
+   * How a puzzle is written, for asking players to write them:
+   * - words: a line of words, separated by spaces or commas
+   * - letters: a line of letters
+   * - words and grid: a line of words, then the grid's letters, a row to a line. Puzzles
+   *   that take several lines are separated by blank lines
+   */
+  kind: "words" | "letters" | "words and grid";
+  /** The parameters a puzzle sets, from what was written (in lower case) */
+  read: (text: string) => PuzzleParams<P>;
+  /** The words in a puzzle, which must be real words */
+  words?: (set: PuzzleParams<P>) => string[];
+  /** What's wrong with a puzzle, given the component's parameters in the game, if anything */
+  check?: (set: PuzzleParams<P>, params: P) => string | undefined;
+};
+
+/** The parameters a puzzle sets */
+export type PuzzleParams<P> = { [K in keyof P]?: NonNullable<P[K]> };
+
+/** Words written in a puzzle, separated by spaces or commas */
+export const wordsIn = (text: string) => text.split(/[\s,]+/).filter(Boolean);
+/** Letters written in a puzzle, leaving out spaces and commas */
+export const lettersIn = (text: string) => text.replace(/[\s,]/g, "");
 
 /** How surfaces should present a game, as worked out from its components */
 export type GameUi = {

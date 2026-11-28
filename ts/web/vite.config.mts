@@ -50,11 +50,25 @@ function corpusData(): Plugin {
  */
 const tauriHost = process.env.TAURI_DEV_HOST;
 
+/**
+ * A motli server (go/server) for lobbies and sharing online, e.g.
+ * MOTLI_SERVER=http://localhost:8080 npm run web. Optional: without it, the app works as
+ * ever, with invites swapped by hand and puzzles shared as files
+ */
+const motliServer = process.env.MOTLI_SERVER;
+const proxy = motliServer
+  ? { "/api": { target: motliServer, ws: true, changeOrigin: true } }
+  : undefined;
+
 export default defineConfig({
   plugins: [react(), corpusData()],
-  server: tauriHost
-    ? { host: tauriHost, hmr: { protocol: "ws", host: tauriHost, port: 5174 } }
-    : undefined,
+  server: {
+    proxy,
+    ...(tauriHost && {
+      host: tauriHost,
+      hmr: { protocol: "ws", host: tauriHost, port: 5174 },
+    }),
+  },
   // keep the Tauri app's Rust build output on screen alongside Vite's
   clearScreen: false,
   // three.js alone is most of the 3D theme's chunk, which is only loaded for that theme

@@ -5,6 +5,7 @@ import { DEFAULT_STUN } from "./webrtc";
 import yargs from "yargs";
 import {
   builtinGames,
+  dayOf,
   DIFFICULTY_NAMES,
   DifficultyName,
   isNetworkGame,
@@ -136,6 +137,45 @@ async function parseAll(argv: string[]) {
         type: "number",
         description: say("args.time"),
       },
+      daily: {
+        type: "string",
+        description: say("args.daily"),
+        coerce: (v: string) => {
+          if (!v) {
+            return dayOf();
+          }
+          const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+          const date = m && new Date(+m[1], +m[2] - 1, +m[3]);
+          if (!date || dayOf(date) !== v) {
+            throw new Error(say("args.dailyInvalid", { value: v }));
+          }
+          return v;
+        },
+        conflicts: ["host", "join"],
+      },
+      share: {
+        type: "string",
+        description: say("args.share"),
+        conflicts: ["host", "join", "daily", "shared"],
+      },
+      puzzles: {
+        type: "string",
+        description: say("args.puzzles"),
+      },
+      every: {
+        type: "string",
+        default: "1d",
+        description: say("args.every"),
+      },
+      starting: {
+        type: "string",
+        description: say("args.starting"),
+      },
+      shared: {
+        type: "string",
+        description: say("args.shared"),
+        conflicts: ["host", "join", "daily", "game"],
+      },
       "alternate-board": {
         type: "boolean",
         default: false,
@@ -151,6 +191,21 @@ async function parseAll(argv: string[]) {
         description: say("args.join", { socket: DEFAULT_SOCKET }),
         coerce: (v: string) => v || DEFAULT_SOCKET,
         conflicts: ["host", "game"],
+      },
+      "new-lobby": {
+        type: "string",
+        description: say("args.newLobby"),
+        conflicts: ["host", "join"],
+        coerce: (v: string) => {
+          if (!v) {
+            throw new Error(say("args.newLobbyServer"));
+          }
+          return v;
+        },
+      },
+      "lobby-password": {
+        type: "string",
+        description: say("args.lobbyPassword"),
       },
       webrtc: {
         type: "boolean",
@@ -183,14 +238,40 @@ async function parseAll(argv: string[]) {
       if (argv.webrtc && argv.host == null && argv.join == null) {
         throw new Error(say("args.webrtcAlone"));
       }
-      if (argv.join == null && argv.game == null && !argv.list) {
+      if (
+        argv["lobby-password"] != null &&
+        argv["new-lobby"] == null &&
+        argv.join == null
+      ) {
+        throw new Error(say("args.lobbyPasswordAlone"));
+      }
+      if (
+        argv.join == null &&
+        argv.game == null &&
+        argv.shared == null &&
+        !argv.list
+      ) {
         throw new Error(say("args.needsGame"));
+      }
+      if (argv.daily != null && argv.computers > 0) {
+        throw new Error(say("args.dailyComputers"));
+      }
+      if ((argv.share != null || argv.shared != null) && argv.computers > 0) {
+        throw new Error(say("args.shareComputers"));
+      }
+      if (
+        (argv.puzzles != null || argv.starting != null) &&
+        argv.share == null
+      ) {
+        throw new Error(say("args.puzzlesWithoutShare"));
       }
       if (argv.computers > 0 && argv.join != null) {
         throw new Error(say("args.computersJoining"));
       }
       if (
-        (argv.host != null || argv.computers > 0) &&
+        (argv.host != null ||
+          argv["new-lobby"] != null ||
+          argv.computers > 0) &&
         argv.game != null &&
         argv.game !== "test"
       ) {

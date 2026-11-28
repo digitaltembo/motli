@@ -1,4 +1,4 @@
-import { styleText } from "node:util";
+import { stripVTControlCharacters, styleText } from "node:util";
 
 import {
   columnLabel,
@@ -75,12 +75,33 @@ export function renderScores(s: State) {
   return capture(renderWidth, () => displayScores(s))[0] ?? "";
 }
 
+/** Shows a tile set, with any set shown beside it (wordguess's marks) to its right */
+function displayWithBeside(s: State, set: TileSet) {
+  const beside = s.tileSets.find((b) => b.display?.beside === set.name);
+  if (beside == null) {
+    displayTileSet(set);
+    return;
+  }
+  const left = capture(renderWidth, () => displayTileSet(set));
+  const right = capture(renderWidth, () => displayTileSet(beside));
+  const width = Math.max(
+    0,
+    ...left.map((line) => stripVTControlCharacters(line).length),
+  );
+  const gap = "  ";
+  left.forEach((line, i) => {
+    const pad = " ".repeat(width - stripVTControlCharacters(line).length);
+    emit((line + pad + gap + (right[i] ?? "")).trimEnd());
+  });
+}
+
 function renderTileSets(s: State, revealPrivate: boolean, viewer?: number) {
   const shownOwner = viewer ?? s.turn;
   for (const style of STYLE_ORDER) {
     const sets = s.tileSets.filter(
       (set) =>
         set.display?.style === style &&
+        !set.display.beside &&
         (!set.display.private ||
           (revealPrivate && (set.owner == null || set.owner === shownOwner))),
     );
@@ -90,7 +111,7 @@ function renderTileSets(s: State, revealPrivate: boolean, viewer?: number) {
     );
     if (s.players && owned.length > 0) {
       for (const set of sets.filter((set) => !owned.includes(set))) {
-        displayTileSet(set);
+        displayWithBeside(s, set);
       }
       s.players.forEach((player, i) => {
         emit("");
@@ -103,7 +124,7 @@ function renderTileSets(s: State, revealPrivate: boolean, viewer?: number) {
       });
       continue;
     }
-    sets.forEach((set) => displayTileSet(set));
+    sets.forEach((set) => displayWithBeside(s, set));
   }
 }
 

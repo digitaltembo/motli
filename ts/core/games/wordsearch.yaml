@@ -4,6 +4,7 @@ schema: 1
 id: wordsearch
 name: WordSearch
 description: Find the listed words hidden in a grid of letters.
+daily: true
 
 options:
   size:

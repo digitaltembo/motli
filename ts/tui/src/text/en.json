@@ -6,6 +6,8 @@
   "typed": "> {line}",
   "typedNothing": "(enter)",
   "title": " motli · {game}",
+  "titleDaily": " · daily {day}",
+  "titleShared": " · shared {number}/{of}, until {until}",
   "titleClock": " · {clock}",
   "untitled": "game",
   "scroll": "PgUp/PgDn",

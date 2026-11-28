@@ -9,6 +9,8 @@ npm run build --workspace ts/web   # a static build in ts/web/dist
 
 The dictionaries and tile sets come from `go/corpus/data`. They aren't checked in, so generate them with the corpus tools first. The dev server serves them at `/data/`, and builds copy in only the three files the app loads.
 
+Publishing a GitHub release deploys a build to GitHub Pages ([.github/workflows/pages.yml](../../.github/workflows/pages.yml)), served under the repository's path. Since CI can't generate the corpus data, it takes those three files from the release's assets, or else from a release tagged `corpus-data` that holds them. Pages has no motli server, so online games there swap invite codes by hand.
+
 ## Playing
 
 Typing works everywhere, just like the cli and tui. Letters and commands go into the bar at the bottom, Enter submits, Backspace deletes, Esc clears (or recalls placed tiles), and ↑/↓ step through earlier inputs. In games with `/shuffle`, the `` ` `` key shuffles. `/help` explains the current game, `/new` starts another, and once a game is over, `/replay` (or Play again) plays it again with the same settings and players, and new tiles. Online, anyone can replay for everyone, as long as no one has left.
@@ -34,6 +36,10 @@ Turn-based games can be played hot seat. Enter player names when dealing, and th
 ## Playing online
 
 Games for several players, whether taking turns (GridWords and its variants, AnaGrams) or everyone at once (WordSnake and its variants, WordRush), can be played with each player at their own screen, over WebRTC data channels, with no game server. In **New game**, choose **Host online**, pick the game and how many players, and **Invite players**. For each seat there's an invite code to send to a player. They choose **Join online** and paste it, which gives them a reply code to send back for you to paste. The game starts once everyone's in. Any seat can be given to the computer instead (easy, medium or hard), which joins and plays like anyone else; to play against the computer alone, host a game and give it every other seat.
+
+With a motli server, the host's lobby also shows a **QR code** of its link (with the password, if it has one), so players in the same room join by scanning it with their phone's camera, which opens this page ready to join. The link has to reach the page from the phones, so it won't work for a page opened at `localhost` (the lobby says so): open it at the computer's network address instead, e.g. with `npm run web -- --host`.
+
+To put the board on a shared screen, like a TV, check **Just show the board** when hosting. That screen then doesn't play: every seat is for a player at their own screen (or the computer), and it follows the game, showing only what's public (no one's rack), with whose turn it is, the log and chat, and Play again once it's over. In core, it joins the relay as a watcher (`{ type: "join", watch: true }`), which hears everything but takes no seat and can't play or chat.
 
 Browsers and terminals use the same codes, so players can join a browser's game from a terminal (`npm run tui -- --join <code>`) and the other way round. A browser's settings name the data files rather than paths, which terminals look up among the generated data. A browser can only join games using the dictionary and tiles it serves (the defaults).
 

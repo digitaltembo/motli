@@ -20,7 +20,7 @@ import {
   ServerMessage,
 } from "./protocol";
 import { Relay } from "./relay";
-import { GameFactory, NetSession } from "./session";
+import { ChatEvent, GameFactory, NetSession, parseChat } from "./session";
 
 /** Lets queued messages be delivered */
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -205,6 +205,75 @@ suite("networked play", () => {
     t.assert.strictEqual(ann.session.state?.turn, 0);
   });
 
+  test("watchers follow the game without taking a seat, and can't play", async (t: TestContext) => {
+    const relay = new Relay({ players: 2, config, seed: 7 });
+    const [client, server] = channelPair<ClientMessage, ServerMessage>();
+    relay.connect(server);
+    const board = new NetSession(client, factory, "board", { watch: true });
+    const watched: string[] = [];
+    board.addTypedListener("play", ({ input }) => watched.push(input));
+    const lobby: string[][] = [];
+    board.addTypedListener("lobby", ({ players }) =>
+      lobby.push(players.map((p) => p.name)),
+    );
+    await flush();
+    t.assert.deepStrictEqual(lobby, [[]]);
+    const ann = connect(relay, "ann");
+    await flush();
+    t.assert.ok(!relay.isStarted);
+    const bob = connect(relay, "bob");
+    await flush();
+    t.assert.deepStrictEqual(lobby, [[], ["ann"], ["ann", "bob"]]);
+    t.assert.ok(relay.isStarted);
+    t.assert.strictEqual(board.me, -1);
+    t.assert.ok(!board.isMyTurn);
+    t.assert.deepStrictEqual(
+      board.state?.players?.map((p) => p.name),
+      ["ann", "bob"],
+    );
+
+    ann.session.handleInput("cat 8h");
+    await flush();
+    t.assert.deepStrictEqual(watched, ["cat 8h"]);
+    t.assert.strictEqual(rack(board.state, 0), rack(ann.session.state, 0));
+
+    const local: string[][] = [];
+    board.addTypedListener("local", (s) => local.push(invalidKeys(s)));
+    board.handleInput("it j7");
+    board.handleInput("/m hello");
+    await flush();
+    t.assert.deepStrictEqual(local, [
+      ["invalid.watching"],
+      ["invalid.watching"],
+    ]);
+    t.assert.deepStrictEqual(bob.plays, ["cat 8h"]);
+
+    // the relay refuses watchers' plays too, even sent directly
+    const errors: string[] = [];
+    board.addTypedListener("error", (e) => errors.push(e));
+    client.send({ type: "submit", input: "it j7" });
+    await flush();
+    t.assert.strictEqual(errors.length, 1);
+    t.assert.deepStrictEqual(bob.plays, ["cat 8h"]);
+
+    // players' chat reaches the board
+    const chat: string[] = [];
+    board.addTypedListener("chat", ({ text }) => chat.push(text));
+    bob.session.handleInput("/m nice");
+    await flush();
+    t.assert.deepStrictEqual(chat, ["nice"]);
+
+    // and the board leaving doesn't end the game
+    const left: string[] = [];
+    ann.session.addTypedListener("left", ({ name }) => left.push(name));
+    board.close();
+    await flush();
+    t.assert.deepStrictEqual(left, []);
+    bob.session.handleInput("it j7");
+    await flush();
+    t.assert.deepStrictEqual(ann.plays, ["cat 8h", "it j7"]);
+  });
+
   test("passes non-game commands to the surface", async (t: TestContext) => {
     const { peers } = await startGame();
     const commands: string[] = [];
@@ -213,6 +282,75 @@ suite("networked play", () => {
     );
     peers[1].session.handleInput("/help");
     t.assert.deepStrictEqual(commands, ["help"]);
+  });
+
+  test("parses chat commands", (t: TestContext) => {
+    t.assert.deepStrictEqual(parseChat("/m hi  there "), { text: "hi  there" });
+    t.assert.deepStrictEqual(parseChat("/message hi"), { text: "hi" });
+    t.assert.deepStrictEqual(parseChat("/m:bob psst"), {
+      text: "psst",
+      to: "bob",
+    });
+    t.assert.deepStrictEqual(parseChat("/m"), { text: "" });
+    t.assert.strictEqual(parseChat("/messages hi"), undefined);
+    t.assert.strictEqual(parseChat("/swap m"), undefined);
+    t.assert.strictEqual(parseChat("m hi"), undefined);
+  });
+
+  test("sends chat to everyone, or privately to one player", async (t: TestContext) => {
+    const { peers } = await startGame(3);
+    const chats = peers.map(({ session }) => {
+      const got: ChatEvent[] = [];
+      session.addTypedListener("chat", (c) => got.push(c));
+      return got;
+    });
+    const before = peers[1].session.state;
+    // anyone can chat, whoever's turn it is
+    peers[1].session.handleInput("/m hello all");
+    await flush();
+    t.assert.strictEqual(peers[1].session.state, before);
+    t.assert.deepStrictEqual(chats, [
+      [{ from: "bob", text: "hello all", mine: false }],
+      [{ from: "bob", text: "hello all", mine: true }],
+      [{ from: "bob", text: "hello all", mine: false }],
+    ]);
+    chats.forEach((c) => c.splice(0));
+
+    // by name, ignoring case, or by a unique start of one
+    peers[0].session.handleInput("/m:CY psst");
+    peers[2].session.handleInput("/m:b hi bob");
+    await flush();
+    t.assert.deepStrictEqual(chats, [
+      [{ from: "ann", text: "psst", to: "cy", mine: true }],
+      [{ from: "cy", text: "hi bob", to: "bob", mine: false }],
+      [
+        { from: "ann", text: "psst", to: "cy", mine: false },
+        { from: "cy", text: "hi bob", to: "bob", mine: true },
+      ],
+    ]);
+    // the game is untouched
+    t.assert.deepStrictEqual(peers[0].session.state?.turn, 0);
+  });
+
+  test("rejects chat to no one, or no one in particular", async (t: TestContext) => {
+    const relay = new Relay({ players: 3, config, seed: 7 });
+    const peers = ["ann", "bob", "bea"].map((n) => connect(relay, n));
+    await flush();
+    const ann = peers[0].session;
+    let chats = 0;
+    ann.addTypedListener("chat", () => chats++);
+    ann.handleInput("/m:b hi");
+    t.assert.deepStrictEqual(invalidKeys(ann.state!), [
+      "invalid.ambiguousPlayer",
+    ]);
+    ann.handleInput("/m:zed hi");
+    t.assert.deepStrictEqual(invalidKeys(ann.state!), ["invalid.noSuchPlayer"]);
+    ann.handleInput("/m:ann hi");
+    t.assert.deepStrictEqual(invalidKeys(ann.state!), ["invalid.noSuchPlayer"]);
+    ann.handleInput("/m:bob");
+    t.assert.deepStrictEqual(invalidKeys(ann.state!), ["invalid.chatFormat"]);
+    await flush();
+    t.assert.strictEqual(chats, 0);
   });
 
   test("ends the game when a player leaves", async (t: TestContext) => {

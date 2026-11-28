@@ -1,13 +1,29 @@
 # yaml-language-server: $schema=./game.schema.json
-# Make words from seven letters, always using the center one
+# Make words from a set of letters (seven, unless chosen otherwise), always using the required ones
 schema: 1
 id: mixwords
 name: MixWords
-description: Make as many words as you can from seven letters, always using the center one.
+description: Make as many words as you can from a set of letters (seven, unless you choose otherwise), always using the required ones.
+daily: true
+
+options:
+  tiles:
+    label: Letters
+    description: How many distinct letters the puzzle has
+    default: 7
+    min: 5
+    max: 10
+  required:
+    label: Required tiles
+    description: How many of the letters every word must use
+    default: 1
+    min: 1
+    max: 3
 
 table:
   letter-puzzle:
-    letters: 7
+    letters: $tiles
+    required: $required
     min-answers: 15
     exclude-s: true
 
@@ -21,20 +37,20 @@ turn:
       min-length:
         length: 4
       uses-letter:
-        letter: center
+        letter: required
       real-words:
       not-repeated:
     score:
       by-length:
         table: { "4": 1, "5+": length }
-        every-letter-bonus: 7
+        every-letter-bonus: $tiles
     then:
       rank:
 
 anytime:
   shuffle:
     set: letters
-    keep-first: true
+    keep-first: $required
   words:
   count-hint:
   end:

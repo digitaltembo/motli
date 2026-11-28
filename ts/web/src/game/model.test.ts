@@ -191,6 +191,16 @@ suite("table layout", () => {
       w.racks.map((b) => b.name),
       ["keyboard"],
     );
+
+    // marks of how many letters are right go beside the board, not as a board of their own
+    const counted = tableau(
+      wordGuess(dict, { answer: "cat", length: 3, marks: "counts" }),
+    );
+    t.assert.deepStrictEqual(
+      counted.boards.map((b) => b.name),
+      ["board"],
+    );
+    t.assert.strictEqual(counted.beside.get("board")?.name, "marks");
   });
 
   test("picks how each game is played with a pointer", (t: TestContext) => {

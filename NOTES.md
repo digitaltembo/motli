@@ -34,7 +34,7 @@
 - [ ] golang impl of backend
 - [x] networked multiplayer over a unix socket (turn-based games, wordsnake, wordrush)
 - [x] networked multiplayer between computers: WebRTC data channels (werift), star around the host, copy-paste signaling
-- [ ] WebRTC signaling without pasting codes (e.g. a room name over Nostr/MQTT, or a tiny websocket server)
+- [x] WebRTC signaling without pasting codes: lobbies on the optional go/server (5-character code + password, over websockets); pasting codes still works without it
 - [ ] host migration, so a game survives the host leaving
 - [ ] text chat across all surfaces
 - [ ] audio and video chat on top of webrtc in web surface

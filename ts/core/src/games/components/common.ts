@@ -105,16 +105,16 @@ export const idleTurns = component<{
   },
 });
 
-export const shuffle = component<{ set: string; keepFirst: boolean }>({
+export const shuffle = component<{ set: string; keepFirst: number }>({
   name: "shuffle",
   section: "anytime",
   doc: "/shuffle: shuffle your tiles",
   params: {
     set: { type: "string", default: "hand", doc: "The tiles to shuffle" },
     keepFirst: {
-      type: "boolean",
-      default: false,
-      doc: "Leave the first tile where it is (e.g. a puzzle's center letter)",
+      type: "number",
+      default: 0,
+      doc: "How many tiles at the start to leave where they are (e.g. a puzzle's required tiles)",
     },
   },
   build: (p, g) => {
@@ -127,11 +127,10 @@ export const shuffle = component<{ set: string; keepFirst: boolean }>({
       },
       (s) => {
         const tiles = getTileSet(s, set);
-        if (tiles && p.keepFirst) {
-          const [first, ...rest] = tiles.tiles;
-          const outer = new TileSet("outer", rest);
+        if (tiles && p.keepFirst > 0) {
+          const outer = new TileSet("outer", tiles.tiles.slice(p.keepFirst));
           outer.shuffle();
-          tiles.tiles = [first, ...outer.tiles];
+          tiles.tiles = [...tiles.tiles.slice(0, p.keepFirst), ...outer.tiles];
         } else {
           tiles?.shuffle();
         }

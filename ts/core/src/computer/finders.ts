@@ -18,7 +18,7 @@ import {
 } from "../rules/grid/coords";
 import type { Notation } from "../rules/grid/placeWord";
 import { scorePlacement, ScoreOpts } from "../rules/grid/scoreStaged";
-import { evaluateGuess } from "../games/components/guess";
+import { evaluateGuess, markCounts } from "../games/components/guess";
 import { Candidate } from "./computer";
 import { countLetters, Letters, Lexicon, Node, wordsFrom } from "./lexicon";
 
@@ -444,17 +444,23 @@ function wordsOfLength(lexicon: Lexicon, length: number): string[] {
 }
 
 /**
- * Guesses of the secret word, best first, given the marks on the guesses so far. With
- * several words it could still be, the best guesses split them into the most groups by how
- * they'd be marked (so the next marks tell the most), whether or not they could be the
- * word themselves. Those are looked for among the guesses with the letters most common in
- * the words it could still be
+ * A board of wordguess guesses, and the set beside it marking only how many letters of
+ * each are right, if its letters aren't marked themselves
  */
-export function guesses(s: State, board: TileSetIdentifier, length: number) {
+export type GuessBoard = { board: TileSetIdentifier; marks?: TileSetIdentifier };
+
+/** The rows guessed on a board, with their marks, and the words its secret could still be */
+function guessState(s: State, { board, marks }: GuessBoard, length: number) {
   const b = getTileSet(s, board);
   if (b == null) {
-    return [];
+    return undefined;
   }
+  const counted = marks != null ? getTileSet(s, marks) : undefined;
+  // how a guess would be marked, were the secret word `answer`
+  const markOf = counted
+    ? (guess: string, answer: string) =>
+        markCounts(evaluateGuess(guess, answer))
+    : evaluateGuess;
   const rows = Math.floor(b.tiles.length / length);
   const marked: { word: string; colors: number[] }[] = [];
   for (let row = 0; row < rows; row++) {
@@ -464,7 +470,11 @@ export function guesses(s: State, board: TileSetIdentifier, length: number) {
     }
     marked.push({
       word: tiles.map((t) => t.values[0]).join(""),
-      colors: tiles.map((t) => t.colors[0] ?? TILE_COLOR.absent),
+      colors: counted
+        ? counted.tiles
+            .slice(row * length, (row + 1) * length)
+            .map((t) => t.colors[0] ?? 0)
+        : tiles.map((t) => t.colors[0] ?? TILE_COLOR.absent),
     });
   }
   const guessed = new Set(marked.map((m) => m.word));
@@ -473,9 +483,33 @@ export function guesses(s: State, board: TileSetIdentifier, length: number) {
   );
   const possible = all.filter((w) =>
     marked.every((m) =>
-      evaluateGuess(m.word, w).every((c, i) => c === m.colors[i]),
+      markOf(m.word, w).every((c, i) => c === m.colors[i]),
     ),
   );
+  return { rows, marked, all, possible, markOf };
+}
+
+/**
+ * Guesses of the secret word, best first, given the marks on the guesses so far. With
+ * several words it could still be, the best guesses split them into the most groups by how
+ * they'd be marked (so the next marks tell the most), whether or not they could be the
+ * word themselves. Those are looked for among the guesses with the letters most common in
+ * the words it could still be
+ */
+export function guesses(
+  s: State,
+  board: TileSetIdentifier | GuessBoard,
+  length: number,
+) {
+  const known = guessState(
+    s,
+    typeof board === "object" && "board" in board ? board : { board },
+    length,
+  );
+  if (known == null) {
+    return [];
+  }
+  const { rows, marked, all, possible, markOf } = known;
   // how many of the possible words have each letter, and each letter in each place
   const anywhere = new Map<string, number>();
   const at = Array.from({ length }, () => new Map<string, number>());
@@ -507,10 +541,39 @@ export function guesses(s: State, board: TileSetIdentifier, length: number) {
   const isPossible = new Set(possible);
   return [...new Set([...best(all, 150), ...best(possible, 30)])]
     .map((w): Candidate => {
-      const groups = new Set(sample.map((a) => evaluateGuess(w, a).join()));
+      const groups = new Set(sample.map((a) => markOf(w, a).join()));
       return { input: w, value: groups.size + (isPossible.has(w) ? 0.5 : 0) };
     })
     .sort((a, b) => b.value! - a.value!);
+}
+
+/**
+ * Guesses when there are several secret words, each on its own board: a word that's all
+ * one board's could still be, if there's one, or else the best guesses for the board
+ * with the fewest words left
+ */
+export function guessesAcross(
+  s: State,
+  boards: GuessBoard[],
+  length: number,
+) {
+  if (boards.length <= 1) {
+    return boards.length ? guesses(s, boards[0], length) : [];
+  }
+  const left = boards.map((board) => ({
+    board,
+    possible: guessState(s, board, length)?.possible ?? [],
+  }));
+  const known = left.filter((l) => l.possible.length === 1);
+  if (known.length > 0) {
+    return known.map(
+      (l, i): Candidate => ({ input: l.possible[0], value: -i }),
+    );
+  }
+  const fewest = left
+    .filter((l) => l.possible.length > 0)
+    .reduce((a, b) => (b.possible.length < a.possible.length ? b : a), left[0]);
+  return guesses(s, fewest.board, length);
 }
 
 // ---------------------------------------------------------------- word searches

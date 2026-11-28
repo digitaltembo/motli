@@ -85,7 +85,10 @@ export function parseGameConfig(raw: unknown): GameConfig {
 export function gameMaker(
   config: Pick<GameConfig, "definition" | "options">,
   data: GameData,
-): (players?: string[] | number) => State {
+): (
+  players?: string[] | number,
+  overrides?: Record<string, Record<string, unknown>>,
+) => State {
   const { definition, options } = config;
   if (needsTiles(definition) && !data.tiles) {
     // fail now, rather than when the game starts
@@ -93,9 +96,10 @@ export function gameMaker(
   }
   // check the settings now too
   resolveOptions(definition, options);
-  return (players) =>
+  return (players, overrides) =>
     makeGame(definition, data, {
       players: definition.players.max > 1 ? players : undefined,
       options,
+      overrides,
     });
 }

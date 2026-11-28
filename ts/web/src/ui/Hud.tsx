@@ -7,6 +7,15 @@ import { say, sayNodes } from "../text";
 
 const gameName = (state: Game["state"]) => state.info?.name ?? state.game ?? "";
 
+/** A daily puzzle's day (YYYY-MM-DD), e.g. "Nov 15" */
+const formatDay = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+};
+
 function formatTime(seconds: number) {
   return `${Math.floor(seconds / 60)}:${`${seconds % 60}`.padStart(2, "0")}`;
 }
@@ -31,6 +40,33 @@ export function TopBar({
           m
         </span>
         <span className="game-name">{gameName(state)}</span>
+        {state.daily && (
+          <span className="daily-tag">
+            {say("top.daily", { day: formatDay(state.daily) })}
+          </span>
+        )}
+        {state.shared && (
+          <span
+            className="daily-tag"
+            title={say("top.sharedHint", {
+              number: state.shared.number,
+              of: state.shared.of,
+              from: new Date(state.shared.from).toLocaleString(),
+              until: new Date(state.shared.until).toLocaleString(),
+            })}
+          >
+            {say("top.shared", {
+              number: state.shared.number,
+              of: state.shared.of,
+              until: new Date(state.shared.until).toLocaleString(undefined, {
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              }),
+            })}
+          </span>
+        )}
         {game.timeLeft != null && (
           <span className={`timer ${game.timeLeft <= 10 ? "urgent" : ""}`}>
             {formatTime(game.timeLeft)}
@@ -127,6 +163,26 @@ const SpeakerOff = () => (
 /** The line being typed, shown as tiles while spelling, with the buttons to act on it */
 export function CommandBar({ game }: { game: Game }) {
   const { input, pending, state, segments } = game;
+  if (game.watching) {
+    return (
+      <footer className="command-bar watching">
+        <div className="prompt" aria-live="polite">
+          <span className="placeholder">
+            {game.waitingFor
+              ? say("command.watchingTurn", { name: game.waitingFor })
+              : say("command.watching")}
+          </span>
+        </div>
+        <div className="actions">
+          {state.over && (
+            <button className="text-button" onClick={game.replay}>
+              {say("command.replay")}
+            </button>
+          )}
+        </div>
+      </footer>
+    );
+  }
   // a word being spelled is shown as tiles, in every game
   const spelling = isSpelling(input);
   const canPlay = input.trim() !== "" || pending.length > 0;
@@ -263,7 +319,11 @@ export function SidePanel({ game }: { game: Game }) {
 }
 
 export function HelpPanel({ game }: { game: Game }) {
-  const text = [game.state.info?.instructions, say("help.commands")]
+  const text = [
+    game.state.info?.instructions,
+    say("help.commands"),
+    game.online && say("help.chat"),
+  ]
     .filter(Boolean)
     .join("\n\n");
   return (

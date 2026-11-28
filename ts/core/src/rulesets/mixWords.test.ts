@@ -13,7 +13,7 @@ import {
   mixWords,
 } from "./rulesets";
 
-// center letter first
+// the required letter first
 const LETTERS = "tpaighn";
 const dict = dictionary(
   "that",
@@ -67,7 +67,7 @@ suite("MixWords", () => {
     t.assert.strictEqual(letters[0], "t");
   });
 
-  test("accepts real words using the puzzle letters and the center", (t: TestContext) => {
+  test("accepts real words using the puzzle letters and the required one", (t: TestContext) => {
     let s = mixWords(dict, { letters: LETTERS });
     t.assert.strictEqual(tileSet(s, "letters").word(), LETTERS);
 
@@ -124,5 +124,41 @@ suite("MixWords", () => {
     s = play(s, "that", "paint", "pathing");
     t.assert.ok(s.over);
     t.assert.ok(labelKeys(s.messages).includes("message.foundAll"));
+  });
+
+  test("can require several tiles, from fewer tiles", (t: TestContext) => {
+    // t and p are required
+    let s = mixWords(dict, { letters: "tpain", required: 2 });
+    t.assert.deepStrictEqual(invalidKeys(play(s, "tint")), [
+      "invalid.missingLetter",
+    ]);
+    s = play(s, "pant");
+    t.assert.deepStrictEqual(invalidKeys(s), []);
+    // using all 5 letters earns a bonus of 5
+    s = play(s, "paint");
+    t.assert.strictEqual(s.score.value, 1 + 5 + 5);
+
+    s = play(s, "/shuffle");
+    t.assert.strictEqual(tileSet(s, "letters").word().slice(0, 2), "tp");
+  });
+
+  test("generates puzzles with several required letters", (t: TestContext) => {
+    const words = ["pathing", "giant", "paint", "that"].map(
+      (word) => ({
+        word,
+        mask: [...new Set(word)].reduce(
+          (m, c) => m | (1 << (c.charCodeAt(0) - 97)),
+          0,
+        ),
+      }),
+    );
+    const letters = generateBeeLetters(words, {
+      letterCount: 7,
+      required: 2,
+      minAnswers: 4,
+      excludeS: true,
+    });
+    // only t and a are both in all 4 of the words
+    t.assert.deepStrictEqual([...letters.slice(0, 2)].sort(), ["a", "t"]);
   });
 });

@@ -95,6 +95,7 @@ end: # how the game ends
 | `end`                 | How the game ends, and what happens when it does (e.g. leftover tiles counting against their owner)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `notes`               | Lines added to the instructions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `instructions`        | Instructions replacing the derived ones, for when the derived ones won't do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `daily`               | `true` for games with a daily puzzle: its randomness is seeded by the day and every setting, so it's the same for everyone that day with the same settings                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Under each part, every key names a component, followed by its parameters (written with dashes, like `min-length`), or by nothing to take the defaults. Components are built in the order of the parts above, so later ones build on earlier ones: `letter-values` scores the words `place` placed, with the board's bonus cells, and `refill` fills the rack from the bag. To use a component twice, give it another key and say which it is with `use: <component>`.
 
@@ -137,7 +138,7 @@ turn:
       min-length:
         length: 4
       uses-letter:
-        letter: center
+        letter: required
       real-words:
       not-repeated:
     score:

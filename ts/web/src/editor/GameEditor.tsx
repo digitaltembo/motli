@@ -11,6 +11,15 @@ import { saveCustomGame } from "../game/custom";
 import type { EditRequest } from "../ui/NewGame";
 import { Checked, checkGame, schema } from "./validate";
 import { cursorContext, lineInfo } from "./yamlPaths";
+import {
+  linkTo,
+  reshare,
+  share as shareOnline,
+  unshare,
+  useMyShares,
+} from "../ui/myShares";
+import { CodeBox } from "../ui/Lobby";
+import { useServer } from "../ui/useServer";
 import { say } from "../text";
 
 const INDENT = "  ";
@@ -41,6 +50,17 @@ export default function GameEditor({
   const [checked, setChecked] = useState<Checked>({ problems: [] });
   const [saveError, setSaveError] = useState<string>();
   const [discarding, setDiscarding] = useState(false);
+  // the game as shared on the motli server (by this browser), for others to open in their
+  // editor: the share it was opened from, or else the last made of a game with its id
+  const myGames = useMyShares("games");
+  const [shareId, setShareId] = useState(initial.shared);
+  // the text as last shared, so there's only something to update once it's changed
+  const [sharedText, setSharedText] = useState(
+    initial.shared ? initial.text : undefined,
+  );
+  const [sharing, setSharing] = useState(false);
+  const [unsharing, setUnsharing] = useState(false);
+  const server = useServer();
   const area = useRef<HTMLTextAreaElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
   const pendingSelection = useRef<number | undefined>(undefined);
@@ -178,6 +198,55 @@ export default function GameEditor({
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  const gameId = checked.definition?.id ?? editing;
+  const mine =
+    myGames.find((s) => s.id === shareId) ??
+    (gameId ? myGames.find((s) => s.gameId === gameId) : undefined);
+
+  /**
+   * Saves the game to the motli server, for a link others can open it from, or updates
+   * it there if it's been shared already: the link stays the same
+   */
+  async function share() {
+    if (!checked.definition) {
+      return;
+    }
+    setSharing(true);
+    try {
+      const id = checked.definition.id;
+      const saved = mine
+        ? await reshare("games", mine, text, id, name)
+        : await shareOnline("games", text, id, name);
+      setShareId(saved.id);
+      setSharedText(text);
+      setSaveError(undefined);
+    } catch (e) {
+      setSaveError((e as Error).message);
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  /** Takes the game down from the server, once asked twice */
+  async function stopSharing() {
+    if (!mine) {
+      return;
+    }
+    if (!unsharing) {
+      setUnsharing(true);
+      return;
+    }
+    try {
+      await unshare("games", mine);
+      setShareId(undefined);
+      setSharedText(undefined);
+      setSaveError(undefined);
+    } catch (e) {
+      setSaveError((e as Error).message);
+    } finally {
+      setUnsharing(false);
+    }
+  }
   return (
     <div className="overlay">
       <section className="card editor" aria-label={say("editor.label")}>
@@ -209,6 +278,27 @@ export default function GameEditor({
             >
               {say("editor.download")}
             </button>
+            {server?.games && (
+              <button
+                type="button"
+                className="text-button"
+                disabled={!valid || sharing || (mine && sharedText === text)}
+                onClick={() => void share()}
+                title={say(
+                  mine ? "editor.updateShareTitle" : "editor.shareTitle",
+                )}
+              >
+                {say(
+                  sharing
+                    ? "editor.sharing"
+                    : mine
+                      ? sharedText === text
+                        ? "editor.shared"
+                        : "editor.updateShare"
+                      : "editor.share",
+                )}
+              </button>
+            )}
             <button
               type="button"
               className="text-button"
@@ -293,6 +383,27 @@ export default function GameEditor({
                 ))}
               </ul>
               {saveError && <p className="form-error">{saveError}</p>}
+              {server?.games && mine && (
+                <div className="shared-online">
+                  <p className="hint">
+                    {say("editor.sharedAs", { title: mine.title })}
+                  </p>
+                  <CodeBox
+                    code={linkTo("games", mine.id)}
+                    label={say("editor.shareLink")}
+                  />
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => void stopSharing()}
+                    onBlur={() => setUnsharing(false)}
+                  >
+                    {say(
+                      unsharing ? "shares.confirmDelete" : "editor.stopSharing",
+                    )}
+                  </button>
+                </div>
+              )}
             </section>
             <section aria-label={say("editor.hintsLabel")} className="hints">
               <h3>

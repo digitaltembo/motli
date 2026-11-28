@@ -6,7 +6,14 @@ import {
   ClientMessage,
   ComputerPeer,
   encodeLine,
+  enterLobby,
   LineDecoder,
+  lobbyAddress,
+  LobbyError,
+  openLobby,
+  parseLobbyAddress,
+  serverUrl,
+  withServerIce,
   Message,
   NetSession,
   Relay,
@@ -25,6 +32,7 @@ import {
   createInvite,
   DEFAULT_STUN,
   IceOpts,
+  Invite,
   isCode,
 } from "./webrtc";
 import { say } from "./text";
@@ -95,9 +103,33 @@ function iceOpts(args: Args): IceOpts {
   };
 }
 
+/** The lobby the arguments join, if --join is a lobby's address (e.g. motli.example/K7QXM) */
+function joinsLobby(args: Args) {
+  return args.join != null && !isCode(args.join)
+    ? parseLobbyAddress(args.join)
+    : undefined;
+}
+
+/** Whether the arguments host a game for others: on a socket, over WebRTC, or in a lobby */
+function hosts(args: Args) {
+  return args.host != null || args["new-lobby"] != null;
+}
+
+/**
+ * Whether the arguments play a networked game: hosting one, joining one, or playing against
+ * computers (who join the host's relay like anyone else)
+ */
+export function playsOnline(args: Args) {
+  return hosts(args) || args.join != null || args.computers > 0;
+}
+
 /** Whether the arguments host or join a game over WebRTC rather than a unix socket */
 export function usesWebRtc(args: Args) {
-  return args.webrtc || (args.join != null && isCode(args.join));
+  return (
+    args.webrtc ||
+    args["new-lobby"] != null ||
+    (args.join != null && (isCode(args.join) || joinsLobby(args) != null))
+  );
 }
 
 /** A channel carrying messages as lines of JSON over a socket */
@@ -190,9 +222,7 @@ export async function hostRelay(path: string, relay: Relay): Promise<Server> {
 export async function startNetSession(args: Args): Promise<NetSession> {
   const factory = (config: unknown) => prepareGame(parseGameConfig(config));
   if (usesWebRtc(args)) {
-    return args.host != null
-      ? hostWebRtc(args, factory)
-      : joinWebRtc(args, factory);
+    return hosts(args) ? hostWebRtc(args, factory) : joinWebRtc(args, factory);
   }
   if (args.host != null || args.computers > 0) {
     const config = gameConfig(args);
@@ -285,6 +315,10 @@ async function hostWebRtc(
   const session = new NetSession(mine, factory, args.name);
   seatComputers(relay, factory, args);
   const ice = iceOpts(args);
+  if (args["new-lobby"] != null) {
+    await hostLobby(args, relay, ice, config.definition.name, players);
+    return session;
+  }
   const { ask, close } = prompter();
 
   console.log(
@@ -313,11 +347,168 @@ async function hostWebRtc(
   return session;
 }
 
+/**
+ * Hosts in a lobby on a motli server (--new-lobby): players join with its address, and the
+ * server passes each one's invite and reply codes, so nobody pastes them. Resolves once
+ * every seat is taken, closing the lobby
+ */
+async function hostLobby(
+  args: Args,
+  relay: Relay,
+  ice: IceOpts,
+  game: string,
+  players: number,
+) {
+  const server = serverUrl(args["new-lobby"]!);
+  const password = args["lobby-password"];
+  const lobby = await openLobby(server, {
+    password,
+    info: { game, players },
+  });
+  shutdownHandlers.push(() => lobby.close());
+  const lobbyIce = withServerIce(ice, lobby.ice);
+  console.log(
+    say("net.lobbyOpen", {
+      game,
+      players,
+      address: lobbyAddress(server, lobby.code),
+      url: `${server}/${lobby.code}`,
+      password: password ? say("net.lobbyPassword", { password }) : "",
+    }),
+  );
+  // computers are already seated: the host is the first person, the rest join the lobby
+  const people = hostPeople(args);
+  let seated = 1;
+  const waiting = new Map<number, Invite>();
+  await new Promise<void>((resolve, reject) => {
+    const full = () => seated >= people;
+    if (full()) {
+      lobby.close();
+      resolve();
+      return;
+    }
+    lobby.onPeer(async (peer) => {
+      if (full()) {
+        lobby.kick(peer);
+        return;
+      }
+      console.log(say("net.lobbyPeer"));
+      try {
+        const invite = await createInvite(lobbyIce);
+        waiting.set(peer, invite);
+        lobby.signal(peer, invite.code);
+      } catch (e) {
+        console.log(
+          say("net.lobbyPeerFailed", { error: (e as Error).message }),
+        );
+        lobby.kick(peer);
+      }
+    });
+    lobby.onSignal(async (peer, reply) => {
+      const invite = waiting.get(peer);
+      if (!invite) {
+        return;
+      }
+      waiting.delete(peer);
+      try {
+        const channel = await invite.accept<ServerMessage, ClientMessage>(
+          reply,
+        );
+        if (full()) {
+          // someone else took the last seat while this one connected
+          channel.close();
+          return;
+        }
+        shutdownHandlers.push(() => channel.close());
+        relay.connect(channel);
+        seated++;
+        console.log(say("net.playerConnected", { seat: seated }));
+        if (full()) {
+          console.log(say("net.lobbyFull"));
+          lobby.close();
+          resolve();
+        }
+      } catch (e) {
+        invite.cancel();
+        lobby.kick(peer);
+        console.log(
+          say("net.lobbyPeerFailed", { error: (e as Error).message }),
+        );
+      }
+    });
+    // a player who leaves before replying won't need their invite
+    lobby.onGone((peer) => {
+      waiting.get(peer)?.cancel();
+      waiting.delete(peer);
+    });
+    lobby.onClosed(() => {
+      if (!full()) {
+        reject(new Error(say("net.lobbyLost")));
+      }
+    });
+  });
+}
+
+/**
+ * Joins a lobby by its address (--join motli.example/K7QXM): the host's invite comes
+ * through the server, and the reply goes back the same way
+ */
+async function joinLobby(
+  args: Args,
+  address: { server: string; code: string },
+  factory: (config: unknown) => ReturnType<typeof prepareGame>,
+): Promise<NetSession> {
+  console.log(say("net.joiningLobby", { code: address.code }));
+  const { ask, close } = prompter();
+  let guest;
+  try {
+    try {
+      guest = await enterLobby(
+        address.server,
+        address.code,
+        args["lobby-password"],
+      );
+    } catch (e) {
+      // asked for the password only if the lobby needs one and none was given
+      if (
+        !(e instanceof LobbyError) ||
+        e.reason !== "password" ||
+        args["lobby-password"] != null
+      ) {
+        throw e;
+      }
+      guest = await askUntil(ask, say("net.askLobbyPassword"), (password) =>
+        enterLobby(address.server, address.code, password),
+      );
+    }
+  } finally {
+    close();
+  }
+  shutdownHandlers.push(() => guest.close());
+  console.log(say("net.lobbyJoined"));
+  const invite = await guest.invite;
+  const { reply, channel } = await acceptInvite<ClientMessage, ServerMessage>(
+    invite,
+    withServerIce(iceOpts(args), guest.ice),
+  );
+  guest.signal(reply);
+  const open = await channel;
+  // connected: the lobby has done its job
+  guest.close();
+  shutdownHandlers.push(() => open.close());
+  console.log(say("net.connected"));
+  return new NetSession(open, factory, args.name);
+}
+
 /** Joins over WebRTC with the host's invite code, printing a reply code to send back */
 async function joinWebRtc(
   args: Args,
   factory: (config: unknown) => ReturnType<typeof prepareGame>,
 ): Promise<NetSession> {
+  const lobby = joinsLobby(args);
+  if (lobby) {
+    return joinLobby(args, lobby, factory);
+  }
   const ice = iceOpts(args);
   const { ask, close } = prompter();
   try {
@@ -370,7 +561,7 @@ export async function waitForPlayers(
     }
   };
   // the lobby may have already been announced (alone with computers, there's no wait)
-  if (args.host != null || args.join != null) {
+  if (hosts(args) || args.join != null) {
     showLobby();
     session.addTypedListener("lobby", showLobby);
   }
