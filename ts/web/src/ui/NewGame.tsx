@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   canShare,
   checkPuzzles,
@@ -122,6 +122,9 @@ export function NewGame({
   // opened from a lobby's link, or an invite's (scanned from the host's QR code), the page
   // is ready to join it
   const linkedCode = linkedLobby ?? linkedInvite;
+  // focus the play button without scrolling the card down to it, so the menu opens at the top
+  const playButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => playButton.current?.focus({ preventScroll: true }), []);
   const [where, setWhere] = useState<Where>(() =>
     linkedCode ? "join" : readStored<Where>("motli.where", "here"),
   );
@@ -796,7 +799,7 @@ export function NewGame({
           <button
             type="submit"
             className="play-button"
-            autoFocus
+            ref={playButton}
             disabled={busy}
           >
             {say(
