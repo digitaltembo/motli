@@ -37,6 +37,8 @@
   "command.enter": "Enter",
 
   "side.count": "{count} {title}",
+  "side.showLog": "Show messages",
+  "side.hideLog": "Hide messages",
   "side.choice": "{number} {choice}",
   "side.gameOver": "Game over. Play again with /replay, or start a new game from the top bar.",
 

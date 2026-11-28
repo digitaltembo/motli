@@ -87,7 +87,7 @@ select {
 .app {
   display: grid;
   grid-template-rows: auto 1fr auto;
-  height: 100%;
+  height: var(--app-height, 100%);
 }
 
 .topbar {
@@ -299,6 +299,7 @@ select {
   background: var(--surface);
 }
 .prompt {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
@@ -585,8 +586,9 @@ select {
   overflow: auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  /* centered, but when there's too much to fit it starts at the top, not cut off there */
+  justify-content: safe center;
   gap: 22px;
   padding: 16px;
   user-select: none;
@@ -670,7 +672,8 @@ select {
   font-weight: 700;
   font-size: calc(var(--cell) * 0.5);
   line-height: 1;
-  touch-action: none;
+  /* drags and swipes go to the game, while two fingers still zoom in on the board */
+  touch-action: pinch-zoom;
   transition:
     transform 0.12s ease-out,
     background 0.2s;
@@ -905,18 +908,71 @@ button.tile:hover,
   }
 }
 
+.side-toggle {
+  display: none;
+}
 @media (max-width: 760px) {
   .stage {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr minmax(90px, 26%);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
   .side {
     border-left: none;
     border-top: 1px solid var(--line);
+    padding: 0 14px;
+    gap: 8px;
+  }
+  .side.open {
+    max-height: 45vh;
+    max-height: calc(var(--app-height, 100dvh) * 0.45);
+    padding-bottom: 10px;
+  }
+  /* folded, only the latest message shows */
+  .side:not(.open) > :not(.side-toggle) {
+    display: none;
+  }
+  .side-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 34px;
+    padding: 0;
+    background: none;
+    border: none;
+    text-align: left;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .side-toggle .latest {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .side.open .side-toggle .latest {
+    visibility: hidden;
+  }
+  .side-toggle .chevron {
+    color: var(--muted);
   }
   .scores {
     order: 3;
     flex-basis: 100%;
+  }
+  .controls {
+    margin-left: auto;
+  }
+}
+/* a phone with its keyboard up: the top bar keeps to two short rows */
+@media (max-width: 760px) and (max-height: 600px) {
+  .topbar {
+    padding: 6px 12px;
+    gap: 4px 8px;
+  }
+  .brand .game-name {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1055,6 +1111,19 @@ input.code.lobby-code {
 .lobby-qr figcaption {
   text-align: center;
   line-height: 1.45;
+}
+/* the hidden field that brings up a touch screen's keyboard; the line shows what's typed */
+.prompt .keys {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  /* at least 16px, so iOS doesn't zoom in on it */
+  font-size: 16px;
+  caret-color: transparent;
+  pointer-events: none;
 }
 .command-bar.watching .placeholder {
   font-size: 1.05em;

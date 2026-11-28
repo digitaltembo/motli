@@ -163,6 +163,26 @@ const SpeakerOff = () => (
 /** The line being typed, shown as tiles while spelling, with the buttons to act on it */
 export function CommandBar({ game }: { game: Game }) {
   const { input, pending, state, segments } = game;
+  // a real, hidden text field, as touch screens bring up a keyboard only for one; keys
+  // typed with a keyboard reach the game from the window's keydown (which keeps them out
+  // of the field), but a touch keyboard's often come only as changes to its text
+  const keys = useRef<HTMLInputElement>(null);
+  const sync = (text: string) => {
+    let same = 0;
+    while (
+      same < text.length &&
+      same < input.length &&
+      text[same] === input[same]
+    ) {
+      same++;
+    }
+    for (let i = same; i < input.length; i++) {
+      game.backspace();
+    }
+    if (same < text.length) {
+      game.type(text.slice(same));
+    }
+  };
   if (game.watching) {
     return (
       <footer className="command-bar watching">
@@ -188,7 +208,29 @@ export function CommandBar({ game }: { game: Game }) {
   const canPlay = input.trim() !== "" || pending.length > 0;
   return (
     <footer className="command-bar">
-      <div className="prompt" aria-live="polite">
+      <div
+        className="prompt"
+        aria-live="polite"
+        onClick={(e) => {
+          // tapping the line brings up a touch screen's keyboard, but not over its tiles
+          if (!(e.target as HTMLElement).closest("button")) {
+            keys.current?.focus({ preventScroll: true });
+          }
+        }}
+      >
+        <input
+          ref={keys}
+          className="keys"
+          type="text"
+          value={input}
+          onChange={(e) => sync(e.currentTarget.value)}
+          aria-label={say("command.spell")}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="send"
+        />
         <span className="caret-mark" aria-hidden="true">
           &gt;
         </span>
@@ -261,11 +303,40 @@ export function CommandBar({ game }: { game: Game }) {
 export function SidePanel({ game }: { game: Game }) {
   const { state, table } = game;
   const end = useRef<HTMLDivElement>(null);
+  // on a small screen the panel folds down to its latest message, to leave the board room
+  // beside a touch keyboard; choices to make open it
+  const [open, setOpen] = useState(false);
+  const choosing = (state.choices ?? []).length > 0;
+  useEffect(() => {
+    if (choosing) {
+      setOpen(true);
+    }
+  }, [choosing]);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [game.log, state.choices]);
+  }, [game.log, state.choices, open]);
+  const latest = state.over
+    ? say("side.gameOver")
+    : game.log[game.log.length - 1]?.text;
+  const latestKind = state.over
+    ? "message"
+    : game.log[game.log.length - 1]?.kind;
   return (
-    <aside className="side">
+    <aside className={`side ${open ? "open" : ""}`}>
+      <button
+        type="button"
+        className="side-toggle"
+        aria-expanded={open}
+        title={say(open ? "side.hideLog" : "side.showLog")}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className={`latest log-${latestKind ?? "message"}`}>
+          {latest ?? ""}
+        </span>
+        <span className="chevron" aria-hidden="true">
+          {open ? "▾" : "▴"}
+        </span>
+      </button>
       {table.counts.length > 0 && (
         <div className="counts">
           {table.counts.map((c) => (
@@ -299,7 +370,7 @@ export function SidePanel({ game }: { game: Game }) {
             {entry.text}
           </p>
         ))}
-        {(state.choices ?? []).length > 0 && (
+        {choosing && (
           <div className="choices">
             {state.choices!.map((choice, i) => (
               <button key={choice.input} onClick={() => game.choose(i)}>

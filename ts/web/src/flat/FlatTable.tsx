@@ -174,13 +174,23 @@ export function FlatTable({
         finishDrop(p.source, { kind: "rack" });
       }
     };
+    // the browser took the touch over (a second finger, to zoom): nothing was meant
+    const cancel = () => {
+      swipeHeld.current = false;
+      selecting.current = false;
+      if (press.current) {
+        press.current = null;
+        dragging.active = false;
+        setGhost(undefined);
+      }
+    };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
+    window.addEventListener("pointercancel", cancel);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("pointercancel", cancel);
     };
   }, [game, finishDrop, selected]);
 
@@ -247,15 +257,23 @@ export function FlatTable({
     return Math.min(
       56,
       (size.w - 56 - (columns - 1) * BOARD_GAP) / (columns * maxCols),
-      (size.h - 40 - rackRows * 64 - (stacked - 1) * BOARD_GAP) /
-        (columns === 1 ? Math.max(1, totalRows) : stacked * maxRows),
+      // the padding, the coordinates row, and the gap down to the racks; less the gaps
+      // between the cells, so it all fits when the height is tight (beside a touch keyboard)
+      (size.h -
+        40 -
+        (table.racks.length ? 16 + BOARD_GAP : 0) -
+        rackRows * 64 -
+        (stacked - 1) * BOARD_GAP) /
+        (columns === 1 ? Math.max(1, totalRows) : stacked * maxRows) -
+        2,
     );
   };
   const boardColumns = Array.from(
     { length: Math.max(1, flatLayouts.length) },
     (_, i) => i + 1,
   ).reduce((best, c) => (fit(c) > fit(best) ? c : best), 1);
-  const boardCell = Math.floor(Math.max(16, fit(boardColumns)));
+  // small enough to fit beside a touch keyboard; two fingers zoom in on it
+  const boardCell = Math.floor(Math.max(10, fit(boardColumns)));
   const maxRackCols = Math.max(
     1,
     ...table.racks.map((r) => rackLayout(r)?.cols ?? 1),
