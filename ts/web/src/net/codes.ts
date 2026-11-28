@@ -1,12 +1,24 @@
-import { t } from "@motli/core";
+import {
+  CODE_PREFIX,
+  CodeError,
+  decodeCompactCode,
+  Description,
+  encodeCompactCode,
+  isCompactCode,
+  LEGACY_CODE_PREFIX,
+  t,
+  tidyCode,
+} from "@motli/core";
+
 /**
- * Invite and reply codes: a WebRTC session description, deflated and base64url encoded,
- * exactly as the cli and tui make them, so browsers and terminals can play together
+ * Invite and reply codes: core's compact codes (see core's net/codes), which the cli and tui
+ * make too, so browsers and terminals can play together. Codes from before (the whole
+ * session description, deflated and base64url encoded) are still read, and made for a
+ * description a compact code can't keep
  */
 
-export type Description = { type: "offer" | "answer"; sdp: string };
-
-const CODE_PREFIX = "motli:";
+export { CodeError };
+export type { Description };
 
 async function pipe(bytes: Uint8Array, stream: GenericTransformStream) {
   const out = new Blob([bytes as BlobPart]).stream().pipeThrough(stream);
@@ -27,26 +39,30 @@ function fromBase64Url(text: string) {
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 }
 
-/** Packs a session description into a code that's easy to copy and paste */
+/** Packs a session description into a code that's easy to copy, paste, or scan */
 export async function encodeCode(description: Description): Promise<string> {
+  const compact = encodeCompactCode(description);
+  if (compact) {
+    return compact;
+  }
   const json = JSON.stringify({ t: description.type, s: description.sdp });
   const packed = await pipe(
     new TextEncoder().encode(json),
     new CompressionStream("deflate-raw"),
   );
-  return CODE_PREFIX + toBase64Url(packed);
+  return LEGACY_CODE_PREFIX + toBase64Url(packed);
 }
 
-/** Unpacks a code made by `encodeCode`, checking it's the kind expected */
-/** A code that isn't the one wanted, or isn't one at all (rather than a failed connection) */
-export class CodeError extends Error {}
-
+/** Unpacks a code made by `encodeCode` (or a terminal), checking it's the kind expected */
 export async function decodeCode(
   code: string,
   type: Description["type"],
 ): Promise<Description> {
-  const trimmed = code.trim().replace(/\s+/g, "");
-  if (!trimmed.startsWith(CODE_PREFIX)) {
+  if (isCompactCode(code)) {
+    return decodeCompactCode(code, type);
+  }
+  const trimmed = tidyCode(code);
+  if (!trimmed.startsWith(LEGACY_CODE_PREFIX)) {
     throw new CodeError(
       t({ key: "net.notACode", opts: { prefix: CODE_PREFIX } }),
     );
@@ -54,7 +70,7 @@ export async function decodeCode(
   let parsed: { t?: unknown; s?: unknown };
   try {
     const bytes = await pipe(
-      fromBase64Url(trimmed.substring(CODE_PREFIX.length)),
+      fromBase64Url(trimmed.substring(LEGACY_CODE_PREFIX.length)),
       new DecompressionStream("deflate-raw"),
     );
     parsed = JSON.parse(new TextDecoder().decode(bytes));

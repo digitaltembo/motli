@@ -3,7 +3,10 @@ import { DIFFICULTY_NAMES, NetSession, PeerInfo } from "@motli/core";
 import { Hosting, Joining, Seat } from "../net/online";
 import { CodeError } from "../net/codes";
 import { linksAreLocal, lobbyJoinUrl, lobbyLink } from "../net/server";
+import { inviteLink } from "../net/links";
+import { isCode } from "@motli/core";
 import { QrCode } from "./QrCode";
+import { QrScanner } from "./QrScanner";
 import { say, sayNodes } from "../text";
 
 export type LobbyState =
@@ -46,6 +49,14 @@ export function Lobby({
           <>
             <h2>{say("lobby.joining")}</h2>
             <p className="hint">{say("lobby.sendReply")}</p>
+            {lobby.joining.reply && !session && (
+              <figure className="lobby-qr">
+                <QrCode
+                  text={lobby.joining.reply}
+                  label={say("lobby.replyQrLabel")}
+                />
+              </figure>
+            )}
             <CodeBox
               code={lobby.joining.reply ?? ""}
               label={say("lobby.yourReply")}
@@ -217,6 +228,7 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
     "inviting" | "waiting" | "connecting" | "joined" | "computer"
   >("inviting");
   const [error, setError] = useState<string>();
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -243,14 +255,14 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
     setError(undefined);
   };
 
-  const connect = async () => {
+  const connect = async (code = reply) => {
     if (!seat) {
       return;
     }
     setStatus("connecting");
     setError(undefined);
     try {
-      await seat.accept(reply);
+      await seat.accept(code);
       setStatus("joined");
     } catch (e) {
       setError((e as Error).message);
@@ -277,6 +289,13 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
       </h3>
       {seat && status !== "joined" && status !== "computer" && (
         <>
+          <figure className="lobby-qr seat-qr">
+            <QrCode
+              text={inviteLink(seat.invite.code)}
+              label={say("seat.qrLabel", { number })}
+            />
+            <figcaption className="hint">{say("seat.qrHint")}</figcaption>
+          </figure>
           <CodeBox
             code={seat.invite.code}
             label={say("seat.inviteCode", { number })}
@@ -308,7 +327,30 @@ function SeatCard({ number, hosting }: { number: number; hosting: Hosting }) {
             >
               {say("seat.connect")}
             </button>
+            <button
+              type="button"
+              className="text-button"
+              disabled={status === "connecting"}
+              onClick={() => setScanning(true)}
+            >
+              {say("seat.scanReply")}
+            </button>
           </form>
+          {scanning && (
+            <QrScanner
+              hint={say("seat.scanHint", { number })}
+              onClose={() => setScanning(false)}
+              onScan={(text) => {
+                if (!isCode(text)) {
+                  return false;
+                }
+                setScanning(false);
+                setReply(text.trim());
+                void connect(text.trim());
+                return true;
+              }}
+            />
+          )}
         </>
       )}
       {status !== "joined" && status !== "computer" && (

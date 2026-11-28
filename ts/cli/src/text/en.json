@@ -24,7 +24,7 @@
   "args.dailyInvalid": "--daily should be a day as YYYY-MM-DD, got {value}",
   "args.alternateBoard": "Same as --set layout=alternate (gridwords: the alternate bonus square layout)",
   "args.host": "Host a game for players in other terminals, each joining with --join, over a unix socket at this path (default {socket}). --players is how many to wait for (default 2)",
-  "args.join": "Join a game hosted with --host: at the socket path (default {socket}), with a WebRTC invite code (motli:...), or by a lobby's address on a motli server (e.g. motli.example/K7QXM, from --new-lobby or a browser). The game's settings come from the host",
+  "args.join": "Join a game hosted with --host: at the socket path (default {socket}), with a WebRTC invite code (motli1:...), or by a lobby's address on a motli server (e.g. motli.example/K7QXM, from --new-lobby or a browser). The game's settings come from the host",
   "args.newLobby": "Host a game in a lobby on a motli server (e.g. --new-lobby motli.example): players join with its short address (--join motli.example/K7QXM, or the same link in a browser), and connect over WebRTC with no codes to paste. --players is how many to wait for (default 2)",
   "args.newLobbyServer": "--new-lobby needs the server's address, e.g. --new-lobby motli.example",
   "args.lobbyPassword": "With --new-lobby: a password players need to join the lobby. With --join: the lobby's password (asked for if it needs one and this isn't given)",

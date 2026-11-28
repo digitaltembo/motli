@@ -1,8 +1,20 @@
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { RTCDataChannel, RTCPeerConnection } from "werift";
-import type { Channel, Message } from "@motli/core";
+import {
+  CODE_PREFIX,
+  CodeError,
+  decodeCompactCode,
+  Description,
+  encodeCompactCode,
+  isCode,
+  isCompactCode,
+  LEGACY_CODE_PREFIX,
+  t,
+  tidyCode,
+  type Channel,
+  type Message,
+} from "@motli/core";
 import { say } from "./text";
-import { t } from "@motli/core";
 
 /**
  * WebRTC data channels as motli channels, for playing across networks without a game
@@ -21,50 +33,58 @@ export type IceOpts = {
   turn?: { urls: string; username?: string; credential?: string };
 };
 
-const CODE_PREFIX = "motli:";
 /** Longest to wait for gathering addresses (e.g. when a STUN server can't be reached) */
 const GATHER_TIMEOUT = 5000;
 /** Longest to wait for a connection once both codes have been swapped */
 const CONNECT_TIMEOUT = 30000;
 
-type Description = { type: "offer" | "answer"; sdp: string };
-
-/** Packs a session description into a code that's easy to copy and paste */
+/**
+ * Packs a session description into a code that's easy to copy and paste: core's compact
+ * code, which browsers make too, or for a description it can't keep, the whole description
+ * deflated (as codes were made before, and are still read)
+ */
 export function encodeCode(description: Description): string {
+  const compact = encodeCompactCode(description);
+  if (compact) {
+    return compact;
+  }
   const json = JSON.stringify({ t: description.type, s: description.sdp });
-  return CODE_PREFIX + deflateRawSync(json).toString("base64url");
+  return LEGACY_CODE_PREFIX + deflateRawSync(json).toString("base64url");
 }
 
-/** Unpacks a code made by `encodeCode`, checking it's the kind expected */
+/** Unpacks a code made by `encodeCode` (or a browser), checking it's the kind expected */
 export function decodeCode(
   code: string,
   type: Description["type"],
 ): Description {
-  const trimmed = code.trim().replace(/\s+/g, "");
-  if (!trimmed.startsWith(CODE_PREFIX)) {
-    throw new Error(t({ key: "net.notACode", opts: { prefix: CODE_PREFIX } }));
+  if (isCompactCode(code)) {
+    return decodeCompactCode(code, type);
+  }
+  const trimmed = tidyCode(code);
+  if (!trimmed.startsWith(LEGACY_CODE_PREFIX)) {
+    throw new CodeError(
+      t({ key: "net.notACode", opts: { prefix: CODE_PREFIX } }),
+    );
   }
   let parsed: { t?: unknown; s?: unknown };
   try {
     parsed = JSON.parse(
       inflateRawSync(
-        Buffer.from(trimmed.substring(CODE_PREFIX.length), "base64url"),
+        Buffer.from(trimmed.substring(LEGACY_CODE_PREFIX.length), "base64url"),
       ).toString("utf8"),
     );
   } catch {
-    throw new Error(t("net.damagedCode"));
+    throw new CodeError(t("net.damagedCode"));
   }
   if (parsed.t !== type || typeof parsed.s !== "string") {
-    throw new Error(
+    throw new CodeError(
       t(type === "offer" ? "net.wantedInvite" : "net.wantedReply"),
     );
   }
   return { type, sdp: parsed.s };
 }
 
-export function isCode(text: string) {
-  return text.trim().startsWith(CODE_PREFIX);
-}
+export { isCode };
 
 function peerConnection(ice: IceOpts) {
   return new RTCPeerConnection({

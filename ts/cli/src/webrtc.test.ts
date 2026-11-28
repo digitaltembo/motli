@@ -104,6 +104,11 @@ suite("webrtc games", () => {
       invite.code,
       ice,
     );
+    // compact codes, short enough to paste in one message or scan as a QR code
+    for (const code of [invite.code, joined.reply]) {
+      t.assert.match(code, /^motli1:[A-Za-z0-9_-]+$/);
+      t.assert.ok(code.length < 200, `${code.length} characters`);
+    }
     const [hostSide, bobSide] = await Promise.all([
       invite.accept<ServerMessage, ClientMessage>(joined.reply),
       joined.channel,

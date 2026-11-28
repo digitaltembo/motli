@@ -1068,8 +1068,33 @@ input.code.lobby-code {
 }
 .reply {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   gap: 8px;
+}
+.seat-qr .qr-code {
+  width: min(220px, 60vw, 40vh);
+}
+.scan-button {
+  justify-self: start;
+}
+.scanner {
+  width: min(480px, calc(100vw - 32px));
+  display: grid;
+  gap: 10px;
+}
+.scanner h2 {
+  margin: 0;
+}
+.scanner-video {
+  width: 100%;
+  max-height: 60vh;
+  border-radius: 8px;
+  background: #000;
+  object-fit: cover;
+}
+/* above the lobby or new game card it opens from */
+.scanner-overlay {
+  z-index: 40;
 }
 .lobby .status {
   color: var(--muted);

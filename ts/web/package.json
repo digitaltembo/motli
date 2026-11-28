@@ -16,6 +16,7 @@
     "@motli/core": "^0.0.1",
     "@react-three/fiber": "9.8.2",
     "js-yaml": "4.1.0",
+    "jsqr": "1.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0",

@@ -28,7 +28,9 @@ import {
 } from "../game/custom";
 import { DEFAULT_ICE, IceOpts } from "../net/webrtc";
 import { isLobbyCode, linkedLobby, linkedPassword, Share } from "../net/server";
+import { linkedInvite, readScan } from "../net/links";
 import { CodeBox } from "./Lobby";
+import { QrScanner } from "./QrScanner";
 import {
   linkTo,
   MyShare,
@@ -117,14 +119,17 @@ export function NewGame({
   /** Set while an online game is being set up */
   busy?: boolean;
 }) {
-  // opened from a lobby's link, the page is ready to join it
+  // opened from a lobby's link, or an invite's (scanned from the host's QR code), the page
+  // is ready to join it
+  const linkedCode = linkedLobby ?? linkedInvite;
   const [where, setWhere] = useState<Where>(() =>
-    linkedLobby ? "join" : readStored<Where>("motli.where", "here"),
+    linkedCode ? "join" : readStored<Where>("motli.where", "here"),
   );
   const [opts, setOpts] = useState(options);
   const [name, setName] = useState(() => readStored("motli.name", ""));
   const [seats, setSeats] = useState(2);
-  const [code, setCode] = useState(linkedLobby ?? "");
+  const [code, setCode] = useState(linkedCode ?? "");
+  const [scanning, setScanning] = useState(false);
   const [useLobby, setUseLobby] = useState(() =>
     readStored("motli.useLobby", true),
   );
@@ -405,6 +410,32 @@ export function NewGame({
                 onChange={(e) => setCode(e.target.value)}
               />
             </label>
+            {/* in the apps, a phone's own camera would open the link in a browser instead */}
+            <button
+              type="button"
+              className="text-button scan-button"
+              onClick={() => setScanning(true)}
+            >
+              {say("newGame.scan")}
+            </button>
+            {scanning && (
+              <QrScanner
+                hint={say("scan.joinHint")}
+                onClose={() => setScanning(false)}
+                onScan={(text) => {
+                  const scanned = readScan(text);
+                  if (!scanned) {
+                    return false;
+                  }
+                  setScanning(false);
+                  setCode(scanned.code);
+                  if (scanned.password != null) {
+                    setJoinPassword(scanned.password);
+                  }
+                  return true;
+                }}
+              />
+            )}
             {server?.lobbies && isLobbyCode(code) && (
               <label>
                 {say("newGame.lobbyPassword")}{" "}
